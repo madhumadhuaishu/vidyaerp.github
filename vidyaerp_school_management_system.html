@@ -1,0 +1,3238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VidyaERP — School Management System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .otp-input:focus { transform: translateY(-1px); }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[90] space-y-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Simulated SMS Popup Container -->
+  <div id="sms-popup-container" class="fixed top-4 right-4 z-[95] max-w-sm w-full"></div>
+
+  <!-- Global Modal Backdrop -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-[80] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="modal-container" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto my-auto"></div>
+  </div>
+
+  <!-- ==================== LOGIN VIEW ==================== -->
+  <div id="login-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
+      <div class="p-6 pb-5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-center">
+        <div class="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center text-2xl mx-auto mb-3 border border-white/20">
+          <i class="fa-solid fa-graduation-cap"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight">VidyaERP</h1>
+        <p class="text-xs text-indigo-100 mt-1">Unified School Management &amp; Parent Portal</p>
+      </div>
+
+      <!-- Dual Login Tabs -->
+      <div class="p-6">
+        <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl mb-5">
+          <button id="tab-btn-staff" type="button" onclick="switchLoginTab('staff')" class="py-2 rounded-lg text-xs font-bold transition bg-white text-indigo-700 shadow-xs">
+            <i class="fa-solid fa-user-shield mr-1.5"></i>Admin / HR / Staff
+          </button>
+          <button id="tab-btn-parent" type="button" onclick="switchLoginTab('parent')" class="py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-mobile-screen-button mr-1.5"></i>Parent (OTP)
+          </button>
+        </div>
+
+        <!-- Admin / HR / Staff Form -->
+        <form id="staff-login-form" onsubmit="handleStaffLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+            <input id="login-email" type="email" required placeholder="admin@vidyaerp.edu" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+            <input id="login-password" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition">
+            Sign In to Workspace
+          </button>
+          <div class="pt-2 border-t border-slate-100">
+            <p class="text-[11px] text-slate-400 text-center mb-2">Default Super Admin Access</p>
+            <button type="button" onclick="fillDefaultAdmin()" class="w-full py-2 px-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition flex items-center justify-between">
+              <span><i class="fa-solid fa-key mr-1.5 text-indigo-500"></i>admin@vidyaerp.edu</span>
+              <span class="font-mono text-[11px] text-slate-400">admin123</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Parent Mobile + OTP Form -->
+        <div id="parent-login-panel" class="hidden space-y-4">
+          <div id="otp-step-phone" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Registered Parent Mobile Number</label>
+              <div class="flex">
+                <span class="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">+91</span>
+                <input id="parent-phone-input" type="tel" maxlength="10" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 rounded-r-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5">Enter the 10-digit mobile number registered by the School Admin in User Management.</p>
+            </div>
+            <button type="button" onclick="sendParentOTP()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition">
+              <i class="fa-solid fa-paper-plane mr-1.5"></i>Send Authentication Code
+            </button>
+          </div>
+
+          <div id="otp-step-verify" class="hidden space-y-4">
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-between">
+              <div>
+                <p class="text-[11px] text-indigo-600 font-semibold">Code sent to</p>
+                <p id="otp-target-phone" class="text-sm font-mono font-bold text-indigo-950">+91 0000000000</p>
+              </div>
+              <button type="button" onclick="resetOTPFlow()" class="text-xs font-semibold text-indigo-600 hover:underline">Change</button>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-2 text-center">Enter 6-Digit Authentication Code</label>
+              <div id="otp-boxes" class="grid grid-cols-6 gap-2">
+                <input type="text" inputmode="numeric" maxlength="1" class="otp-input w-full h-11 text-center text-lg font-bold font-mono rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none" />
+                <input type="text" inputmode="numeric" maxlength="1" class="otp-input w-full h-11 text-center text-lg font-bold font-mono rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none" />
+                <input type="text" inputmode="numeric" maxlength="1" class="otp-input w-full h-11 text-center text-lg font-bold font-mono rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none" />
+                <input type="text" inputmode="numeric" maxlength="1" class="otp-input w-full h-11 text-center text-lg font-bold font-mono rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none" />
+                <input type="text" inputmode="numeric" maxlength="1" class="otp-input w-full h-11 text-center text-lg font-bold font-mono rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none" />
+                <input type="text" inputmode="numeric" maxlength="1" class="otp-input w-full h-11 text-center text-lg font-bold font-mono rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none" />
+              </div>
+            </div>
+            <button type="button" onclick="verifyParentOTP()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition">
+              <i class="fa-solid fa-shield-check mr-1.5"></i>Verify &amp; View Fee Statement
+            </button>
+            <div class="text-center">
+              <button id="otp-resend-btn" type="button" onclick="sendParentOTP()" disabled class="text-xs font-semibold text-slate-400 disabled:cursor-not-allowed">
+                Resend OTP in <span id="otp-timer">60</span>s
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex">
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-overlay" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-slate-900/50 z-40 lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0 no-print">
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white text-lg font-bold shadow-md">
+            <i class="fa-solid fa-graduation-cap"></i>
+          </div>
+          <div>
+            <h1 class="font-extrabold text-white tracking-tight leading-none">VidyaERP</h1>
+            <p id="sidebar-role-badge" class="text-[11px] text-indigo-300 font-semibold mt-1">Admin Portal</p>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar(false)" class="lg:hidden text-slate-400 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <nav id="sidebar-nav" class="flex-1 p-3 space-y-1 overflow-y-auto"></nav>
+
+      <div class="p-3 border-t border-slate-800 space-y-2">
+        <button id="clear-data-btn" onclick="openClearDataConfirmModal()" class="hidden w-full px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-broom"></i>Clear All Data
+        </button>
+        <button onclick="logout()" class="w-full px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-right-from-bracket"></i>Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 lg:px-8 py-3.5 flex items-center justify-between gap-4 no-print">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl bg-slate-100 text-slate-700">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div class="min-w-0">
+            <h2 id="page-title" class="text-lg font-extrabold text-slate-900 truncate">Dashboard</h2>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate">School overview and live metrics</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="hidden sm:block text-right">
+            <p id="header-user-name" class="text-xs font-bold text-slate-900">Super Admin</p>
+            <p id="header-user-meta" class="text-[11px] text-slate-500 font-mono">admin@vidyaerp.edu</p>
+          </div>
+          <div id="header-user-avatar" class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 font-extrabold text-xs flex items-center justify-center border border-indigo-200">
+            SA
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" class="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto"></main>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, CLEAN BLANK STATE & LOCALSTORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'vidyaerp_clean_v2';
+    const GRADE_LEVELS = ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
+    const SECTIONS = ['A', 'B', 'C', 'D'];
+    const CLASSES = GRADE_LEVELS.flatMap(g => SECTIONS.map(sec => `${g}-${sec}`));
+    const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const TIMETABLE_SLOTS = [
+      { id: 'P1', label: 'Period 1', time: '08:30 - 09:15 AM', isBreak: false, halfDay: true },
+      { id: 'P2', label: 'Period 2', time: '09:15 - 10:00 AM', isBreak: false, halfDay: true },
+      { id: 'P3', label: 'Period 3', time: '10:00 - 10:45 AM', isBreak: false, halfDay: true },
+      { id: 'P4', label: 'Period 4', time: '10:45 - 11:30 AM', isBreak: false, halfDay: true },
+      { id: 'LUNCH', label: 'Lunch Break', time: '11:30 - 12:00 PM (30m)', isBreak: true, halfDay: false },
+      { id: 'P5', label: 'Period 5', time: '12:00 - 12:45 PM', isBreak: false, halfDay: false },
+      { id: 'P6', label: 'Period 6', time: '12:45 - 01:30 PM', isBreak: false, halfDay: false },
+      { id: 'P7', label: 'Period 7', time: '01:30 - 02:15 PM', isBreak: false, halfDay: false },
+      { id: 'P8', label: 'Period 8', time: '02:15 - 03:00 PM', isBreak: false, halfDay: false }
+    ];
+    const SUBJECTS = ['Math', 'Science', 'English', 'Social', 'Computer'];
+
+    const ALL_MODULES = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'fa-chart-pie', sub: 'School overview and live metrics' },
+      { id: 'students', label: 'Students & SIS', icon: 'fa-user-graduate', sub: 'Admissions, Enrolled IDs & Student Directory' },
+      { id: 'attendance', label: 'Attendance', icon: 'fa-clipboard-user', sub: 'Daily class-wise attendance tracking' },
+      { id: 'academics', label: 'Timetable & Exams', icon: 'fa-calendar-days', sub: 'Weekly timetable, marks, exam & report card uploads' },
+      { id: 'fees', label: 'Fee Management', icon: 'fa-indian-rupee-sign', sub: 'Invoices, payments & digital receipts' },
+      { id: 'reports', label: 'Reports & CSV', icon: 'fa-file-csv', sub: 'Manage Academic, Attendance & Fee reports' },
+      { id: 'staff', label: 'Staff & HR', icon: 'fa-users-gear', sub: 'Staff directory, leave requests & HR uploads' },
+      { id: 'campus', label: 'Campus Ops & PTM', icon: 'fa-bullhorn', sub: 'Circulars, PTM Bulk/Individual SMS, Transport & Library' },
+      { id: 'users', label: 'User & Access', icon: 'fa-shield-halved', sub: 'Create Admin, HR, Staff & Parent OTP accounts' }
+    ];
+
+    const PARENT_MODULES = [
+      { id: 'parent_fees', label: 'Fee Statement', icon: 'fa-file-invoice-dollar', sub: 'Itemized fee ledger & PDF statement downloads' },
+      { id: 'parent_attendance', label: 'Attendance', icon: 'fa-calendar-check', sub: 'Date-wise attendance history' },
+      { id: 'parent_reports', label: 'Report Cards', icon: 'fa-award', sub: 'Uploaded report cards, marks & exam schedules' },
+      { id: 'parent_circulars', label: 'School Circulars', icon: 'fa-bullhorn', sub: 'School announcements & PTM notices' }
+    ];
+
+    function getCleanBlankState() {
+      return {
+        users: [
+          {
+            id: 'USR-001',
+            name: 'Super Admin',
+            email: 'admin@vidyaerp.edu',
+            password: 'admin123',
+            role: 'admin',
+            phone: '',
+            studentId: '',
+            permissions: ALL_MODULES.map(m => m.id),
+            active: true,
+            createdAt: new Date().toISOString().split('T')[0]
+          }
+        ],
+        students: [],
+        attendance: {},
+        timetable: {},
+        exams: {},
+        uploadedExams: [],
+        uploadedReportCards: [],
+        fees: [],
+        reports: { academic: [], attendance: [], fees: [] },
+        staff: [],
+        leaves: [],
+        transport: [],
+        library: [],
+        circulars: [],
+        smsLogs: []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const blank = getCleanBlankState();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(blank));
+          return blank;
+        }
+        const parsed = JSON.parse(raw);
+        const defaults = getCleanBlankState();
+        return {
+          ...defaults,
+          ...parsed,
+          reports: { ...defaults.reports, ...(parsed.reports || {}) },
+          uploadedExams: parsed.uploadedExams || [],
+          uploadedReportCards: parsed.uploadedReportCards || [],
+          smsLogs: parsed.smsLogs || []
+        };
+      } catch (err) {
+        console.error('State load error:', err);
+        return getCleanBlankState();
+      }
+    }
+
+    let state = loadState();
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showToast('Storage limit reached. Try smaller file uploads.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 2. SESSION & VIEW STATE
+    // =========================================================================
+    let currentUser = null;
+    let currentView = 'dashboard';
+    let dashboardCharts = {};
+
+    // Module filter states
+    let studentSearch = '';
+    let studentGradeFilter = 'ALL';
+    let attDate = new Date().toISOString().split('T')[0];
+    let attGrade = CLASSES[0];
+    let activeAcadTab = 'timetable';
+    let acadGrade = CLASSES[0];
+    let feeFilter = 'ALL';
+    let feeSearch = '';
+    let activeReportTab = 'academic';
+    let reportSearch = '';
+    let activeStaffTab = 'directory';
+    let activeCampusTab = 'circulars';
+    let parentAttFilter = 'ALL';
+
+    // OTP state
+    let otpState = { phone: '', code: '', userId: null, timer: null, secondsLeft: 0 };
+
+    // PTM SMS modal temp state
+    let ptmModalState = {
+      sendSms: false,
+      mode: 'bulk',
+      gradeFilter: 'ALL',
+      search: '',
+      selectedIds: new Set(),
+      individualId: '',
+      date: new Date().toISOString().split('T')[0],
+      time: '10:00 AM - 01:00 PM',
+      venue: 'School Main Auditorium'
+    };
+
+    // =========================================================================
+    // 3. UTILITIES & HELPERS
+    // =========================================================================
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatINR(num) {
+      return '₹' + Number(num || 0).toLocaleString('en-IN');
+    }
+
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function buildClassOptionsHTML(selectedVal, includeAll = false, allLabel = 'All Classes') {
+      let html = includeAll ? `<option value="ALL" ${selectedVal === 'ALL' ? 'selected' : ''}>${escapeHTML(allLabel)}</option>` : '';
+      GRADE_LEVELS.forEach(g => {
+        html += `<optgroup label="${g}">`;
+        SECTIONS.forEach(sec => {
+          const val = `${g}-${sec}`;
+          html += `<option value="${val}" ${selectedVal === val ? 'selected' : ''}>${val}</option>`;
+        });
+        html += `</optgroup>`;
+      });
+      return html;
+    }
+
+    function getInitials(name) {
+      const parts = String(name || 'U').trim().split(/\s+/);
+      return (parts[0]?.[0] || 'U').toUpperCase() + (parts[1]?.[0] || parts[0]?.[1] || '').toUpperCase();
+    }
+
+    function generateNextStudentId() {
+      const maxNum = state.students.reduce((max, s) => {
+        const m = String(s.id || '').match(/(\d+)$/);
+        return Math.max(max, m ? parseInt(m[1], 10) : 0);
+      }, 1000);
+      return `STU-${maxNum + 1}`;
+    }
+
+    function generateNextEnrolledId() {
+      const year = new Date().getFullYear();
+      const maxNum = state.students.reduce((max, s) => {
+        const m = String(s.enrolledId || '').match(/(\d+)$/);
+        return Math.max(max, m ? parseInt(m[1], 10) : 0);
+      }, 0);
+      return `EID-${year}-${String(maxNum + 1).padStart(3, '0')}`;
+    }
+
+    function generateNextEnrolledCode() {
+      const year = new Date().getFullYear();
+      const maxNum = state.students.reduce((max, s) => {
+        const m = String(s.enrolledCode || '').match(/(\d+)$/);
+        return Math.max(max, m ? parseInt(m[1], 10) : 0);
+      }, 0);
+      return `ENR-${year}-${String(maxNum + 1).padStart(3, '0')}`;
+    }
+
+    function canUploadExamsAndReportCards() {
+      return currentUser && (currentUser.role === 'admin' || currentUser.role === 'hr');
+    }
+
+    function hasPermission(moduleId) {
+      if (!currentUser) return false;
+      if (currentUser.role === 'admin') return true;
+      if (currentUser.role === 'parent') return PARENT_MODULES.some(m => m.id === moduleId);
+      if (currentUser.role === 'hr' && (moduleId === 'staff' || moduleId === 'academics')) return true;
+      return Array.isArray(currentUser.permissions) && currentUser.permissions.includes(moduleId);
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white',
+        warning: 'bg-amber-500 text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        info: 'fa-circle-info',
+        warning: 'fa-triangle-exclamation'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span class="flex-1">${escapeHTML(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    function openModal(html, maxWidthClass = 'max-w-xl') {
+      const backdrop = document.getElementById('modal-backdrop');
+      const container = document.getElementById('modal-container');
+      container.className = `bg-white rounded-2xl shadow-2xl border border-slate-200 w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto my-auto`;
+      container.innerHTML = html;
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+      document.getElementById('modal-container').innerHTML = '';
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebar-overlay');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        overlay.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function downloadCSV(filename, headers, rows) {
+      const escapeCSV = (val) => {
+        const s = String(val ?? '');
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const csv = [headers.map(escapeCSV).join(','), ...rows.map(r => r.map(escapeCSV).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${filename}`, 'success');
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsText(file);
+      });
+    }
+
+    // =========================================================================
+    // 4. AUTHENTICATION (ADMIN / HR / STAFF & PARENT MOBILE OTP)
+    // =========================================================================
+    function switchLoginTab(tab) {
+      const staffBtn = document.getElementById('tab-btn-staff');
+      const parentBtn = document.getElementById('tab-btn-parent');
+      const staffForm = document.getElementById('staff-login-form');
+      const parentPanel = document.getElementById('parent-login-panel');
+
+      if (tab === 'staff') {
+        staffBtn.className = 'py-2 rounded-lg text-xs font-bold transition bg-white text-indigo-700 shadow-xs';
+        parentBtn.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+        staffForm.classList.remove('hidden');
+        parentPanel.classList.add('hidden');
+      } else {
+        parentBtn.className = 'py-2 rounded-lg text-xs font-bold transition bg-white text-indigo-700 shadow-xs';
+        staffBtn.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+        parentPanel.classList.remove('hidden');
+        staffForm.classList.add('hidden');
+      }
+    }
+
+    function fillDefaultAdmin() {
+      document.getElementById('login-email').value = 'admin@vidyaerp.edu';
+      document.getElementById('login-password').value = 'admin123';
+      showToast('Default Super Admin credentials filled', 'info');
+    }
+
+    function handleStaffLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim().toLowerCase();
+      const password = document.getElementById('login-password').value;
+      const user = state.users.find(u => u.role !== 'parent' && u.email.toLowerCase() === email && u.password === password);
+      if (!user) {
+        showToast('Invalid email or password', 'error');
+        return;
+      }
+      if (!user.active) {
+        showToast('This account is currently deactivated. Contact Admin.', 'error');
+        return;
+      }
+      loginSuccess(user);
+    }
+
+    function setupOTPInputs() {
+      const inputs = Array.from(document.querySelectorAll('#otp-boxes .otp-input'));
+      inputs.forEach((input, idx) => {
+        input.addEventListener('input', (e) => {
+          const val = e.target.value.replace(/\D/g, '');
+          e.target.value = val.slice(-1);
+          if (val && idx < inputs.length - 1) inputs[idx + 1].focus();
+        });
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Backspace' && !input.value && idx > 0) {
+            inputs[idx - 1].focus();
+          }
+        });
+        input.addEventListener('paste', (e) => {
+          e.preventDefault();
+          const digits = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+          digits.split('').forEach((d, i) => { if (inputs[i]) inputs[i].value = d; });
+          const nextIdx = Math.min(digits.length, inputs.length - 1);
+          if (inputs[nextIdx]) inputs[nextIdx].focus();
+        });
+      });
+    }
+
+    function sendParentOTP() {
+      const rawPhone = document.getElementById('parent-phone-input').value.replace(/\D/g, '');
+      if (rawPhone.length !== 10) {
+        showToast('Enter a valid 10-digit registered mobile number', 'error');
+        return;
+      }
+      const parentUser = state.users.find(u => u.role === 'parent' && String(u.phone || '').replace(/\D/g, '') === rawPhone);
+      if (!parentUser) {
+        showToast('Mobile number not registered. Ask School Admin to create a Parent account.', 'error');
+        return;
+      }
+      if (!parentUser.active) {
+        showToast('Parent account is inactive. Contact School Admin.', 'error');
+        return;
+      }
+
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      otpState.phone = rawPhone;
+      otpState.code = code;
+      otpState.userId = parentUser.id;
+
+      document.getElementById('otp-target-phone').textContent = `+91 ${rawPhone}`;
+      document.getElementById('otp-step-phone').classList.add('hidden');
+      document.getElementById('otp-step-verify').classList.remove('hidden');
+      document.querySelectorAll('#otp-boxes .otp-input').forEach(i => (i.value = ''));
+      startOTPTimer();
+      showSimulatedSMSPopup(rawPhone, code, parentUser.name);
+    }
+
+    function startOTPTimer() {
+      if (otpState.timer) clearInterval(otpState.timer);
+      otpState.secondsLeft = 60;
+      const btn = document.getElementById('otp-resend-btn');
+      btn.disabled = true;
+      btn.className = 'text-xs font-semibold text-slate-400 disabled:cursor-not-allowed';
+      btn.innerHTML = `Resend OTP in <span id="otp-timer">${otpState.secondsLeft}</span>s`;
+      otpState.timer = setInterval(() => {
+        otpState.secondsLeft--;
+        const span = document.getElementById('otp-timer');
+        if (otpState.secondsLeft <= 0) {
+          clearInterval(otpState.timer);
+          btn.disabled = false;
+          btn.className = 'text-xs font-semibold text-indigo-600 hover:underline';
+          btn.textContent = 'Resend Authentication Code';
+        } else if (span) {
+          span.textContent = otpState.secondsLeft;
+        }
+      }, 1000);
+    }
+
+    function showSimulatedSMSPopup(phone, code, name) {
+      const container = document.getElementById('sms-popup-container');
+      container.innerHTML = `
+        <div class="bg-slate-900 text-white rounded-2xl shadow-2xl border border-indigo-500/40 p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-xs"><i class="fa-solid fa-message"></i></span>
+              <div>
+                <p class="text-xs font-bold">Simulated SMS • VidyaERP</p>
+                <p class="text-[10px] text-slate-400 font-mono">To: +91 ${escapeHTML(phone)}</p>
+              </div>
+            </div>
+            <button onclick="document.getElementById('sms-popup-container').innerHTML=''" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <p class="text-xs text-slate-200 leading-relaxed">Dear ${escapeHTML(name)}, your VidyaERP Parent Portal login OTP is <span class="font-mono font-extrabold text-emerald-400 text-sm tracking-widest">${code}</span>. Valid for 5 minutes.</p>
+          <button type="button" onclick="autoFillOTP('${code}')" class="w-full py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition">
+            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Auto-Fill OTP (${code})
+          </button>
+        </div>
+      `;
+    }
+
+    function autoFillOTP(code) {
+      const inputs = document.querySelectorAll('#otp-boxes .otp-input');
+      code.split('').forEach((digit, idx) => {
+        if (inputs[idx]) inputs[idx].value = digit;
+      });
+      document.getElementById('sms-popup-container').innerHTML = '';
+      showToast('OTP auto-filled', 'info');
+    }
+
+    function verifyParentOTP() {
+      const entered = Array.from(document.querySelectorAll('#otp-boxes .otp-input')).map(i => i.value.trim()).join('');
+      if (entered.length !== 6) {
+        showToast('Please enter the complete 6-digit OTP', 'error');
+        return;
+      }
+      if (entered !== otpState.code) {
+        showToast('Incorrect OTP. Please try again.', 'error');
+        return;
+      }
+      const parentUser = state.users.find(u => u.id === otpState.userId);
+      if (!parentUser) {
+        showToast('Parent account not found', 'error');
+        return;
+      }
+      if (otpState.timer) clearInterval(otpState.timer);
+      document.getElementById('sms-popup-container').innerHTML = '';
+      loginSuccess(parentUser);
+    }
+
+    function resetOTPFlow() {
+      if (otpState.timer) clearInterval(otpState.timer);
+      document.getElementById('otp-step-verify').classList.add('hidden');
+      document.getElementById('otp-step-phone').classList.remove('hidden');
+      document.getElementById('sms-popup-container').innerHTML = '';
+    }
+
+    function loginSuccess(user) {
+      currentUser = user;
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      const roleLabels = { admin: 'Super Admin', hr: 'HR Portal', staff: 'Staff Portal', parent: 'Parent Portal' };
+      document.getElementById('sidebar-role-badge').textContent = roleLabels[user.role] || 'Portal';
+      document.getElementById('header-user-name').textContent = user.name;
+      document.getElementById('header-user-meta').textContent = user.role === 'parent' ? `+91 ${user.phone}` : user.email;
+      document.getElementById('header-user-avatar').textContent = getInitials(user.name);
+      document.getElementById('clear-data-btn').classList.toggle('hidden', user.role !== 'admin');
+
+      if (user.role === 'parent') {
+        currentView = 'parent_fees';
+      } else {
+        const firstAllowed = ALL_MODULES.find(m => hasPermission(m.id));
+        currentView = firstAllowed ? firstAllowed.id : 'dashboard';
+      }
+      renderSidebar();
+      navigate(currentView);
+      showToast(`Welcome back, ${user.name}!`, 'success');
+    }
+
+    function logout() {
+      currentUser = null;
+      resetOTPFlow();
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+      document.getElementById('login-password').value = '';
+      showToast('Signed out successfully', 'info');
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION & SIDEBAR
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('sidebar-nav');
+      const items = currentUser.role === 'parent'
+        ? PARENT_MODULES
+        : ALL_MODULES.filter(m => hasPermission(m.id));
+
+      nav.innerHTML = items.map(item => {
+        const active = currentView === item.id;
+        return `
+          <button onclick="navigate('${item.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${active ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/40' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">
+            <i class="fa-solid ${item.icon} w-4 text-center"></i>
+            <span class="truncate">${item.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function navigate(viewId) {
+      if (!hasPermission(viewId)) {
+        showToast('You do not have access to this module', 'error');
+        return;
+      }
+      currentView = viewId;
+      toggleMobileSidebar(false);
+      renderSidebar();
+
+      const meta = [...ALL_MODULES, ...PARENT_MODULES].find(m => m.id === viewId) || { label: 'VidyaERP', sub: '' };
+      document.getElementById('page-title').textContent = meta.label;
+      document.getElementById('page-subtitle').textContent = meta.sub;
+
+      // Destroy active dashboard charts before switching views
+      Object.values(dashboardCharts).forEach(ch => { if (ch && typeof ch.destroy === 'function') ch.destroy(); });
+      dashboardCharts = {};
+
+      switch (viewId) {
+        case 'dashboard': renderDashboard(); break;
+        case 'students': renderStudents(); break;
+        case 'attendance': renderAttendance(); break;
+        case 'academics': renderAcademics(); break;
+        case 'fees': renderFees(); break;
+        case 'reports': renderReports(); break;
+        case 'staff': renderStaff(); break;
+        case 'campus': renderCampus(); break;
+        case 'users': renderUsers(); break;
+        case 'parent_fees': renderParentFees(); break;
+        case 'parent_attendance': renderParentAttendance(); break;
+        case 'parent_reports': renderParentReports(); break;
+        case 'parent_circulars': renderParentCirculars(); break;
+        default: renderDashboard();
+      }
+    }
+
+    // =========================================================================
+    // 6. DASHBOARD MODULE
+    // =========================================================================
+    function renderDashboard() {
+      const totalStudents = state.students.length;
+      const totalCollected = state.fees.reduce((sum, f) => sum + Number(f.paid || 0), 0);
+      const totalPending = state.fees.reduce((sum, f) => sum + Math.max(0, Number(f.amount || 0) - Number(f.paid || 0)), 0);
+      const activeStaff = state.staff.length;
+
+      // Calculate overall attendance percentage
+      let totalAttMarks = 0, presentMarks = 0;
+      Object.values(state.attendance).forEach(dayMap => {
+        Object.values(dayMap || {}).forEach(status => {
+          totalAttMarks++;
+          if (status === 'Present' || status === 'Late') presentMarks++;
+        });
+      });
+      const avgAtt = totalAttMarks > 0 ? Math.round((presentMarks / totalAttMarks) * 100) : 0;
+
+      const recentCirculars = state.circulars.slice(0, 4);
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-6">
+          <!-- KPI Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500">Total Students</span>
+                <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="fa-solid fa-user-graduate"></i></span>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900">${totalStudents}</p>
+              <p class="text-[11px] text-slate-400 mt-1">Classes 1st – 10th (A–D)</p>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500">Avg. Attendance</span>
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-clipboard-check"></i></span>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900">${avgAtt}%</p>
+              <p class="text-[11px] text-slate-400 mt-1">${totalAttMarks} total attendance marks</p>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500">Fees Collected</span>
+                <span class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center"><i class="fa-solid fa-indian-rupee-sign"></i></span>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900">${formatINR(totalCollected)}</p>
+              <p class="text-[11px] text-amber-600 font-semibold mt-1">Pending: ${formatINR(totalPending)}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500">Active Staff</span>
+                <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center"><i class="fa-solid fa-chalkboard-user"></i></span>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900">${activeStaff}</p>
+              <p class="text-[11px] text-slate-400 mt-1">${state.users.length} portal accounts</p>
+            </div>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Quick Actions</h3>
+            <div class="flex flex-wrap gap-2.5">
+              ${hasPermission('students') ? `<button onclick="openNewAdmissionModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition"><i class="fa-solid fa-user-plus mr-1.5"></i>New Admission</button>` : ''}
+              ${hasPermission('fees') ? `<button onclick="openCreateInvoiceModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"><i class="fa-solid fa-file-invoice mr-1.5"></i>Create Fee Invoice</button>` : ''}
+              ${hasPermission('campus') ? `<button onclick="openPostCircularModal(true)" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold transition"><i class="fa-solid fa-comment-sms mr-1.5"></i>Send PTM SMS</button>` : ''}
+              ${canUploadExamsAndReportCards() ? `<button onclick="navigate('academics'); activeAcadTab='exams'; renderAcademics();" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition"><i class="fa-solid fa-upload mr-1.5"></i>Upload Exams / Report Cards</button>` : ''}
+              ${hasPermission('users') ? `<button onclick="openUserModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"><i class="fa-solid fa-user-shield mr-1.5"></i>Create User / Parent OTP</button>` : ''}
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Students by Grade (Class 1 – Class 10)</h3>
+                  <p class="text-[11px] text-slate-400">Aggregated across Sections A, B, C &amp; D</p>
+                </div>
+              </div>
+              <div class="h-64"><canvas id="chart-students-grade"></canvas></div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+              <div class="mb-4">
+                <h3 class="text-sm font-bold text-slate-900">Fee Collection Overview</h3>
+                <p class="text-[11px] text-slate-400">Collected vs. Pending balance</p>
+              </div>
+              <div class="h-64 flex items-center justify-center">
+                ${(totalCollected + totalPending) > 0
+                  ? '<canvas id="chart-fee-donut"></canvas>'
+                  : '<div class="text-center text-slate-400 text-xs"><i class="fa-solid fa-chart-pie text-3xl mb-2 block text-slate-300"></i>No fee invoices created yet</div>'}
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Circulars -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-bold text-slate-900">Recent Circulars &amp; PTM Announcements</h3>
+              ${hasPermission('campus') ? `<button onclick="navigate('campus')" class="text-xs font-semibold text-indigo-600 hover:underline">View All</button>` : ''}
+            </div>
+            ${recentCirculars.length === 0 ? `
+              <div class="py-8 text-center text-xs text-slate-400">No circulars posted yet.</div>
+            ` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${recentCirculars.map(c => `
+                  <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">${escapeHTML(c.category)}</span>
+                      <span class="text-[11px] text-slate-400 font-mono">${escapeHTML(c.date)}</span>
+                    </div>
+                    <h4 class="font-bold text-xs text-slate-900">${escapeHTML(c.title)}</h4>
+                    <p class="text-xs text-slate-600 mt-1 line-clamp-2">${escapeHTML(c.body)}</p>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+
+      // Render Bar Chart (Class 1 to 10)
+      const gradeCounts = GRADE_LEVELS.map(g => state.students.filter(s => String(s.grade || '').startsWith(g + '-')).length);
+      const barCtx = document.getElementById('chart-students-grade');
+      if (barCtx) {
+        dashboardCharts.students = new Chart(barCtx, {
+          type: 'bar',
+          data: {
+            labels: GRADE_LEVELS,
+            datasets: [{
+              label: 'Enrolled Students',
+              data: gradeCounts,
+              backgroundColor: '#4f46e5',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+          }
+        });
+      }
+
+      // Render Donut Chart
+      const donutCtx = document.getElementById('chart-fee-donut');
+      if (donutCtx && (totalCollected + totalPending) > 0) {
+        dashboardCharts.fees = new Chart(donutCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Collected (₹)', 'Pending (₹)'],
+            datasets: [{
+              data: [totalCollected, totalPending],
+              backgroundColor: ['#10b981', '#f59e0b'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '68%',
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+      }
+    }
+
+    // =========================================================================
+    // 7. STUDENTS & ADMISSIONS (SIS)
+    // =========================================================================
+    function renderStudents() {
+      const q = studentSearch.toLowerCase();
+      const filtered = state.students.filter(s => {
+        const matchesGrade = studentGradeFilter === 'ALL' || s.grade === studentGradeFilter;
+        const matchesSearch = !q ||
+          s.name.toLowerCase().includes(q) ||
+          s.id.toLowerCase().includes(q) ||
+          (s.enrolledId || '').toLowerCase().includes(q) ||
+          (s.enrolledCode || '').toLowerCase().includes(q) ||
+          (s.parentName || '').toLowerCase().includes(q) ||
+          (s.parentPhone || '').includes(q);
+        return matchesGrade && matchesSearch;
+      });
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+              <div class="relative flex-1 min-w-[220px] max-w-sm">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text" value="${escapeHTML(studentSearch)}" oninput="studentSearch=this.value; renderStudents()" placeholder="Search name, Student ID, Enrolled ID, Code..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              </div>
+              <select onchange="studentGradeFilter=this.value; renderStudents()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+                ${buildClassOptionsHTML(studentGradeFilter, true, 'All Classes (1st–10th)')}
+              </select>
+            </div>
+            <button onclick="openNewAdmissionModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition">
+              <i class="fa-solid fa-user-plus mr-1.5"></i>New Admission
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            ${filtered.length === 0 ? `
+              <div class="p-12 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center text-xl mx-auto mb-3"><i class="fa-solid fa-user-graduate"></i></div>
+                <h3 class="text-sm font-bold text-slate-800">No students found</h3>
+                <p class="text-xs text-slate-500 mt-1 mb-4">Start by admitting a student with their Student Enrolled ID and Enrolled Code.</p>
+                <button onclick="openNewAdmissionModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">+ New Admission</button>
+              </div>
+            ` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[820px]">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                      <th class="px-4 py-3">Student</th>
+                      <th class="px-4 py-3">Enrolled ID</th>
+                      <th class="px-4 py-3">Enrolled Code</th>
+                      <th class="px-4 py-3">Class</th>
+                      <th class="px-4 py-3">Guardian &amp; Mobile</th>
+                      <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 text-xs">
+                    ${filtered.map(s => `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="px-4 py-3">
+                          <button onclick="openStudentProfileModal('${s.id}')" class="text-left group">
+                            <p class="font-bold text-slate-900 group-hover:text-indigo-600">${escapeHTML(s.name)}</p>
+                            <p class="text-[11px] text-slate-400 font-mono">${escapeHTML(s.id)}</p>
+                          </button>
+                        </td>
+                        <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-mono font-bold text-[11px]">${escapeHTML(s.enrolledId || '—')}</span></td>
+                        <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-lg bg-violet-50 text-violet-700 font-mono font-bold text-[11px]">${escapeHTML(s.enrolledCode || '—')}</span></td>
+                        <td class="px-4 py-3 font-semibold text-slate-700">${escapeHTML(s.grade)}</td>
+                        <td class="px-4 py-3">
+                          <p class="font-semibold text-slate-800">${escapeHTML(s.parentName)}</p>
+                          <p class="text-[11px] text-slate-500 font-mono">+91 ${escapeHTML(s.parentPhone)}</p>
+                        </td>
+                        <td class="px-4 py-3 text-right space-x-1.5">
+                          <button onclick="openStudentProfileModal('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 font-semibold text-[11px]">Profile</button>
+                          <button onclick="deleteStudent('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-[11px]"><i class="fa-solid fa-trash-can"></i></button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function openNewAdmissionModal() {
+      const nextEnrolledId = generateNextEnrolledId();
+      const nextEnrolledCode = generateNextEnrolledCode();
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-slate-900">New Student Admission</h3>
+            <p class="text-xs text-slate-500">Assign Student Enrolled ID, Enrolled Code &amp; Class</p>
+          </div>
+          <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="handleNewAdmission(event)" class="p-6 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Student Enrolled ID *</label>
+              <div class="flex gap-1.5">
+                <input id="adm-enrolled-id" name="enrolledId" required value="${nextEnrolledId}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold" />
+                <button type="button" onclick="document.getElementById('adm-enrolled-id').value=generateNextEnrolledId()" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold shrink-0" title="Auto-Generate">Auto</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Student Enrolled Code *</label>
+              <div class="flex gap-1.5">
+                <input id="adm-enrolled-code" name="enrolledCode" required value="${nextEnrolledCode}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold" />
+                <button type="button" onclick="document.getElementById('adm-enrolled-code').value=generateNextEnrolledCode()" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold shrink-0" title="Auto-Generate">Auto</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Student Full Name *</label>
+              <input name="name" required placeholder="e.g. Aarav Sharma" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Class &amp; Section *</label>
+              <select name="grade" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                ${buildClassOptionsHTML(CLASSES[0])}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Parent / Guardian Name *</label>
+              <input name="parentName" required placeholder="e.g. Rajesh Sharma" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Registered Parent Mobile (10 digits) *</label>
+              <input name="parentPhone" required maxlength="10" pattern="[0-9]{10}" placeholder="9876543210" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Admission Date</label>
+              <input name="admissionDate" type="date" value="${todayISO()}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Initial Fee Invoice (₹, optional)</label>
+              <input name="initialFee" type="number" min="0" placeholder="e.g. 25000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Complete Admission</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function handleNewAdmission(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const enrolledId = fd.get('enrolledId').trim().toUpperCase();
+      const enrolledCode = fd.get('enrolledCode').trim().toUpperCase();
+      const parentPhone = fd.get('parentPhone').replace(/\D/g, '');
+
+      if (state.students.some(s => (s.enrolledId || '').toUpperCase() === enrolledId)) {
+        showToast(`Student Enrolled ID "${enrolledId}" already exists!`, 'error');
+        return;
+      }
+      if (state.students.some(s => (s.enrolledCode || '').toUpperCase() === enrolledCode)) {
+        showToast(`Student Enrolled Code "${enrolledCode}" already exists!`, 'error');
+        return;
+      }
+      if (parentPhone.length !== 10) {
+        showToast('Enter a valid 10-digit parent mobile number', 'error');
+        return;
+      }
+
+      const student = {
+        id: generateNextStudentId(),
+        enrolledId,
+        enrolledCode,
+        name: fd.get('name').trim(),
+        grade: fd.get('grade'),
+        parentName: fd.get('parentName').trim(),
+        parentPhone,
+        admissionDate: fd.get('admissionDate') || todayISO()
+      };
+      state.students.push(student);
+
+      const initialFee = Number(fd.get('initialFee') || 0);
+      if (initialFee > 0) {
+        state.fees.push({
+          id: 'INV-' + Date.now().toString().slice(-6),
+          studentId: student.id,
+          title: 'Admission & Term 1 Tuition Fee',
+          amount: initialFee,
+          paid: 0,
+          dueDate: todayISO(),
+          status: 'Pending',
+          payments: []
+        });
+      }
+
+      saveState();
+      closeModal();
+      if (currentView === 'students') renderStudents();
+      else if (currentView === 'dashboard') renderDashboard();
+      showToast(`Admitted ${student.name} (${student.enrolledId})`, 'success');
+    }
+
+    function openStudentProfileModal(studentId) {
+      const s = state.students.find(st => st.id === studentId);
+      if (!s) return;
+      const studentFees = state.fees.filter(f => f.studentId === s.id);
+      const totalBilled = studentFees.reduce((sum, f) => sum + Number(f.amount || 0), 0);
+      const totalPaid = studentFees.reduce((sum, f) => sum + Number(f.paid || 0), 0);
+
+      let attTotal = 0, attPresent = 0;
+      Object.values(state.attendance).forEach(day => {
+        if (day && day[s.id]) {
+          attTotal++;
+          if (day[s.id] === 'Present' || day[s.id] === 'Late') attPresent++;
+        }
+      });
+
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white font-extrabold flex items-center justify-center">${getInitials(s.name)}</div>
+            <div>
+              <h3 class="font-bold text-slate-900">${escapeHTML(s.name)}</h3>
+              <p class="text-xs text-slate-500">${escapeHTML(s.grade)} • Admitted ${escapeHTML(s.admissionDate)}</p>
+            </div>
+          </div>
+          <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-6 space-y-4">
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="text-[10px] uppercase font-semibold text-slate-400">Student ID</p>
+              <p class="text-xs font-mono font-bold text-slate-800 mt-0.5">${escapeHTML(s.id)}</p>
+            </div>
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+              <p class="text-[10px] uppercase font-semibold text-indigo-500">Enrolled ID</p>
+              <p class="text-xs font-mono font-bold text-indigo-800 mt-0.5">${escapeHTML(s.enrolledId || '—')}</p>
+            </div>
+            <div class="p-3 rounded-xl bg-violet-50 border border-violet-200">
+              <p class="text-[10px] uppercase font-semibold text-violet-500">Enrolled Code</p>
+              <p class="text-xs font-mono font-bold text-violet-800 mt-0.5">${escapeHTML(s.enrolledCode || '—')}</p>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+            <p><span class="text-slate-500">Parent / Guardian:</span> <span class="font-bold text-slate-900">${escapeHTML(s.parentName)}</span></p>
+            <p><span class="text-slate-500">Registered Mobile:</span> <span class="font-mono font-bold text-slate-900">+91 ${escapeHTML(s.parentPhone)}</span></p>
+            <p><span class="text-slate-500">Attendance:</span> <span class="font-bold text-emerald-700">${attPresent}/${attTotal} days (${attTotal ? Math.round((attPresent / attTotal) * 100) : 0}%)</span></p>
+            <p><span class="text-slate-500">Fee Summary:</span> <span class="font-bold text-slate-900">Paid ${formatINR(totalPaid)} / ${formatINR(totalBilled)}</span></p>
+          </div>
+
+          <div class="flex justify-end">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">Close</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function deleteStudent(studentId) {
+      state.students = state.students.filter(s => s.id !== studentId);
+      saveState();
+      renderStudents();
+      showToast('Student removed from directory', 'info');
+    }
+
+    // =========================================================================
+    // 8. ATTENDANCE MODULE
+    // =========================================================================
+    function renderAttendance() {
+      const classStudents = state.students.filter(s => s.grade === attGrade);
+      const dayRecord = state.attendance[attDate] || {};
+      const presentCount = classStudents.filter(s => dayRecord[s.id] === 'Present').length;
+      const lateCount = classStudents.filter(s => dayRecord[s.id] === 'Late').length;
+      const absentCount = classStudents.filter(s => dayRecord[s.id] === 'Absent').length;
+      const pct = classStudents.length ? Math.round(((presentCount + lateCount) / classStudents.length) * 100) : 0;
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <select onchange="attGrade=this.value; renderAttendance()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+                ${buildClassOptionsHTML(attGrade)}
+              </select>
+              <input type="date" value="${attDate}" onchange="attDate=this.value; renderAttendance()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white" />
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">${pct}% Present (${presentCount + lateCount}/${classStudents.length})</span>
+              ${classStudents.length > 0 ? `<button onclick="markAllPresent()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"><i class="fa-solid fa-check-double mr-1.5"></i>Mark All Present</button>` : ''}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            ${classStudents.length === 0 ? `
+              <div class="p-12 text-center text-xs text-slate-400">
+                <i class="fa-solid fa-clipboard-user text-3xl text-slate-300 mb-2 block"></i>
+                No students enrolled in <strong>${escapeHTML(attGrade)}</strong> yet.
+              </div>
+            ` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                      <th class="px-4 py-3">Student</th>
+                      <th class="px-4 py-3">Enrolled ID</th>
+                      <th class="px-4 py-3 text-right">Status (${escapeHTML(attDate)})</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 text-xs">
+                    ${classStudents.map(s => {
+                      const status = dayRecord[s.id] || '';
+                      return `
+                        <tr class="hover:bg-slate-50/50">
+                          <td class="px-4 py-3">
+                            <p class="font-bold text-slate-900">${escapeHTML(s.name)}</p>
+                            <p class="text-[11px] text-slate-400 font-mono">${escapeHTML(s.id)}</p>
+                          </td>
+                          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-mono font-bold text-[11px]">${escapeHTML(s.enrolledId || '—')}</span></td>
+                          <td class="px-4 py-3 text-right">
+                            <div class="inline-flex gap-1.5">
+                              ${['Present', 'Absent', 'Late'].map(st => {
+                                const activeStyles = {
+                                  Present: 'bg-emerald-600 text-white border-emerald-600',
+                                  Absent: 'bg-rose-600 text-white border-rose-600',
+                                  Late: 'bg-amber-500 text-white border-amber-500'
+                                };
+                                const cls = status === st ? activeStyles[st] : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+                                return `<button onclick="setAttendance('${s.id}', '${st}')" class="px-3 py-1.5 rounded-lg border text-[11px] font-bold transition ${cls}">${st}</button>`;
+                              }).join('')}
+                            </div>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+              <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex gap-4 text-[11px] font-semibold text-slate-600">
+                <span class="text-emerald-700">Present: ${presentCount}</span>
+                <span class="text-amber-700">Late: ${lateCount}</span>
+                <span class="text-rose-700">Absent: ${absentCount}</span>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function setAttendance(studentId, status) {
+      if (!state.attendance[attDate]) state.attendance[attDate] = {};
+      state.attendance[attDate][studentId] = status;
+      saveState();
+      renderAttendance();
+    }
+
+    function markAllPresent() {
+      if (!state.attendance[attDate]) state.attendance[attDate] = {};
+      state.students.filter(s => s.grade === attGrade).forEach(s => {
+        state.attendance[attDate][s.id] = 'Present';
+      });
+      saveState();
+      renderAttendance();
+      showToast(`Marked all ${attGrade} students Present for ${attDate}`, 'success');
+    }
+
+    // =========================================================================
+    // 9. TIMETABLE & EXAMS (MON–FRI FULL DAY, SAT HALF DAY + HR/ADMIN UPLOADS)
+    // =========================================================================
+    function renderAcademics() {
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <button onclick="activeAcadTab='timetable'; renderAcademics()" class="px-4 py-1.5 rounded-lg text-xs font-bold ${activeAcadTab === 'timetable' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Class Timetable (Mon–Fri Full • Sat Half)</button>
+              <button onclick="activeAcadTab='exams'; renderAcademics()" class="px-4 py-1.5 rounded-lg text-xs font-bold ${activeAcadTab === 'exams' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Exams &amp; Report Cards</button>
+            </div>
+            <select onchange="acadGrade=this.value; renderAcademics()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+              ${buildClassOptionsHTML(acadGrade)}
+            </select>
+          </div>
+          ${activeAcadTab === 'timetable' ? renderTimetableHTML() : renderExamsHTML()}
+        </div>
+      `;
+    }
+
+    function renderTimetableHTML() {
+      const tt = state.timetable[acadGrade] || {};
+      const morningSlots = TIMETABLE_SLOTS.filter(s => s.halfDay);
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+            <div>
+              <h3 class="font-bold text-sm text-slate-900">${escapeHTML(acadGrade)} — Weekly Timetable</h3>
+              <p class="text-[11px] text-slate-500">Mon–Fri: 4 Periods + 30-Min Lunch Break + 4 Periods (08:30 AM – 03:00 PM) • Saturday: Half Day (Periods 1–4, 08:30 AM – 11:30 AM)</p>
+            </div>
+            <div class="flex items-center gap-2 no-print">
+              <button onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+                <i class="fa-solid fa-print mr-1.5"></i>Print Timetable
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[1060px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                  <th class="px-4 py-3 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Day</th>
+                  ${TIMETABLE_SLOTS.map(slot => `
+                    <th class="px-3 py-3 text-center ${slot.isBreak ? 'bg-amber-50/80 text-amber-800 border-x border-amber-200/80' : ''}">
+                      <div class="font-bold">${slot.label}</div>
+                      <div class="text-[10px] font-mono font-normal normal-case mt-0.5 ${slot.isBreak ? 'text-amber-700' : 'text-slate-400'}">${slot.time}</div>
+                    </th>
+                  `).join('')}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${DAYS.map(day => {
+                  const isSaturday = day === 'Saturday';
+                  const rowSlots = isSaturday ? morningSlots : TIMETABLE_SLOTS;
+                  return `
+                    <tr class="hover:bg-slate-50/40 ${isSaturday ? 'bg-slate-50/30' : ''}">
+                      <td class="px-4 py-3.5 font-extrabold text-slate-800 bg-slate-50/70 sticky left-0 z-10 border-r border-slate-200 whitespace-nowrap">
+                        <div>${day}</div>
+                        ${isSaturday ? '<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-violet-100 text-violet-700">Half Day</span>' : ''}
+                      </td>
+                      ${rowSlots.map(slot => {
+                        if (slot.isBreak) {
+                          return `
+                            <td class="px-2 py-2.5 text-center bg-amber-50/50 border-x border-amber-200/70">
+                              <span class="inline-block px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-[10px] font-bold uppercase tracking-wide">Lunch (30m)</span>
+                            </td>
+                          `;
+                        }
+                        const key = `${day}_${slot.id}`;
+                        const cell = tt[key];
+                        return `
+                          <td class="px-2.5 py-2.5">
+                            <button onclick="openEditTimetableSlotModal('${day}', '${slot.id}')" class="w-full text-left p-2.5 rounded-xl border transition ${cell ? 'bg-indigo-50/70 border-indigo-200 hover:bg-indigo-100/70' : 'bg-slate-50 border-dashed border-slate-200 hover:border-indigo-300 text-slate-400'}">
+                              ${cell ? `<p class="font-bold text-indigo-900 truncate">${escapeHTML(cell.subject)}</p><p class="text-[11px] text-indigo-600 mt-0.5 truncate">${escapeHTML(cell.teacher)}</p>` : '<span class="text-[11px]">+ Assign</span>'}
+                            </button>
+                          </td>
+                        `;
+                      }).join('')}
+                      ${isSaturday ? `
+                        <td colspan="5" class="px-4 py-3 text-center bg-violet-50/50 border-l border-violet-200/80">
+                          <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white border border-violet-200 text-violet-700 text-xs font-bold shadow-2xs">
+                            <i class="fa-solid fa-sun"></i>Saturday Half Day — School Ends at 11:30 AM (No Afternoon Classes)
+                          </span>
+                        </td>
+                      ` : ''}
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openEditTimetableSlotModal(day, slotId) {
+      const slot = TIMETABLE_SLOTS.find(s => s.id === slotId);
+      if (!slot || slot.isBreak) return;
+      if (day === 'Saturday' && !slot.halfDay) {
+        showToast('Saturday is a Half Day (Periods 1–4 only)', 'info');
+        return;
+      }
+      const key = `${day}_${slotId}`;
+      const existing = (state.timetable[acadGrade] || {})[key] || null;
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center">
+          <div>
+            <h3 class="font-bold text-slate-900">${escapeHTML(acadGrade)} • ${day}</h3>
+            <p class="text-xs text-slate-500 font-mono">${slot.label} (${slot.time})</p>
+          </div>
+          <button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="saveTimetableSlot(event, '${key}')" class="p-6 space-y-4">
+          <div><label class="block text-xs font-semibold mb-1">Subject *</label><input name="subject" required value="${escapeHTML(existing ? existing.subject : '')}" placeholder="e.g. Mathematics" class="w-full px-3 py-2 rounded-xl border text-sm" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Teacher Name *</label><input name="teacher" required value="${escapeHTML(existing ? existing.teacher : '')}" placeholder="e.g. Mr. R. Verma" class="w-full px-3 py-2 rounded-xl border text-sm" /></div>
+          <div class="flex items-center justify-between pt-2">
+            <div>
+              ${existing ? `<button type="button" onclick="clearTimetableSlot('${key}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold"><i class="fa-solid fa-trash-can mr-1"></i>Clear Slot</button>` : ''}
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Save Slot</button>
+            </div>
+          </div>
+        </form>
+      `);
+    }
+
+    function clearTimetableSlot(key) {
+      if (state.timetable[acadGrade] && state.timetable[acadGrade][key]) {
+        delete state.timetable[acadGrade][key];
+        saveState();
+      }
+      closeModal();
+      renderAcademics();
+      showToast('Timetable slot cleared', 'info');
+    }
+
+    function saveTimetableSlot(e, key) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      if (!state.timetable[acadGrade]) state.timetable[acadGrade] = {};
+      state.timetable[acadGrade][key] = {
+        subject: fd.get('subject').trim(),
+        teacher: fd.get('teacher').trim()
+      };
+      saveState();
+      closeModal();
+      renderAcademics();
+      showToast('Timetable slot updated', 'success');
+    }
+
+    function renderExamsHTML() {
+      const classStudents = state.students.filter(s => s.grade === acadGrade);
+      const classUploadedExams = state.uploadedExams.filter(ex => ex.grade === 'ALL' || ex.grade === acadGrade);
+      const classUploadedCards = state.uploadedReportCards.filter(rc => {
+        const st = state.students.find(s => s.id === rc.studentId);
+        return st && st.grade === acadGrade;
+      });
+      const canUpload = canUploadExamsAndReportCards();
+
+      return `
+        <div class="space-y-5">
+          ${canUpload ? `
+            <div class="bg-gradient-to-r from-indigo-50 to-violet-50 rounded-2xl p-4 border border-indigo-200/80 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-xs font-extrabold text-indigo-950"><i class="fa-solid fa-cloud-arrow-up mr-1.5 text-indigo-600"></i>HR &amp; Admin Upload Center</h3>
+                <p class="text-[11px] text-indigo-700">Upload Exam Papers/Schedules, Bulk Marks CSV, or Student Report Cards (synced to Parent Portal)</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="openUploadExamModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"><i class="fa-solid fa-file-arrow-up mr-1.5"></i>Upload Exam</button>
+                <button onclick="openUploadMarksCSVModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"><i class="fa-solid fa-file-csv mr-1.5"></i>Upload Marks (CSV)</button>
+                <button onclick="openUploadReportCardModal()" class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold"><i class="fa-solid fa-award mr-1.5"></i>Upload Report Card</button>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Marks Entry Table -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+              <h3 class="font-bold text-sm text-slate-900">${escapeHTML(acadGrade)} — Subject Marks &amp; Report Cards</h3>
+              <span class="text-[11px] text-slate-500">Out of 100 per subject</span>
+            </div>
+            ${classStudents.length === 0 ? `
+              <div class="p-10 text-center text-xs text-slate-400">No students enrolled in ${escapeHTML(acadGrade)} yet.</div>
+            ` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[820px]">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                      <th class="px-4 py-3">Student &amp; Enrolled ID</th>
+                      ${SUBJECTS.map(sub => `<th class="px-2 py-3 text-center">${sub}</th>`).join('')}
+                      <th class="px-3 py-3 text-center">% / Grade</th>
+                      <th class="px-4 py-3 text-right">Report Card</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 text-xs">
+                    ${classStudents.map(s => {
+                      const m = state.exams[s.id] || {};
+                      const total = SUBJECTS.reduce((sum, sub) => sum + Number(m[sub] || 0), 0);
+                      const pct = Math.round(total / SUBJECTS.length);
+                      const gradeLetter = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : pct >= 40 ? 'D' : 'F';
+                      return `
+                        <tr class="hover:bg-slate-50/50">
+                          <td class="px-4 py-3">
+                            <p class="font-bold text-slate-900">${escapeHTML(s.name)}</p>
+                            <span class="text-[10px] font-mono font-bold text-indigo-600">${escapeHTML(s.enrolledId || s.id)}</span>
+                          </td>
+                          ${SUBJECTS.map(sub => `
+                            <td class="px-2 py-2.5 text-center">
+                              <input type="number" min="0" max="100" value="${m[sub] ?? ''}" onchange="updateStudentMark('${s.id}', '${sub}', this.value)" class="w-14 px-2 py-1 text-center rounded-lg border border-slate-200 text-xs font-mono" />
+                            </td>
+                          `).join('')}
+                          <td class="px-3 py-3 text-center">
+                            <span class="font-bold text-slate-900">${pct}%</span>
+                            <span class="ml-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${pct >= 60 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${gradeLetter}</span>
+                          </td>
+                          <td class="px-4 py-3 text-right">
+                            <button onclick="openPrintableReportCardModal('${s.id}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold"><i class="fa-solid fa-print mr-1"></i>View</button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+
+          <!-- Uploaded Exams & Uploaded Report Cards -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+                <h4 class="font-bold text-xs text-slate-900">Uploaded Exam Papers &amp; Schedules (${classUploadedExams.length})</h4>
+              </div>
+              <div class="p-4 space-y-2.5">
+                ${classUploadedExams.length === 0 ? `<p class="text-xs text-slate-400 text-center py-6">No exam files uploaded for ${escapeHTML(acadGrade)}.</p>` : classUploadedExams.map(ex => `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="font-bold text-xs text-slate-900 truncate">${escapeHTML(ex.title)}</p>
+                      <p class="text-[11px] text-slate-500">${escapeHTML(ex.subject)} • ${escapeHTML(ex.grade)} • ${escapeHTML(ex.examDate)}</p>
+                      <p class="text-[10px] text-slate-400 mt-0.5">Uploaded by ${escapeHTML(ex.uploadedBy)}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <a href="${ex.fileData}" download="${escapeHTML(ex.fileName)}" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-semibold"><i class="fa-solid fa-download"></i></a>
+                      ${canUpload ? `<button onclick="deleteUploadedExam('${ex.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-[11px]"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+                <h4 class="font-bold text-xs text-slate-900">Uploaded Student Report Cards (${classUploadedCards.length})</h4>
+              </div>
+              <div class="p-4 space-y-2.5">
+                ${classUploadedCards.length === 0 ? `<p class="text-xs text-slate-400 text-center py-6">No report cards uploaded for ${escapeHTML(acadGrade)}.</p>` : classUploadedCards.map(rc => {
+                  const st = state.students.find(s => s.id === rc.studentId);
+                  return `
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+                      <div class="min-w-0">
+                        <p class="font-bold text-xs text-slate-900 truncate">${escapeHTML(st ? st.name : rc.studentId)} <span class="font-mono text-indigo-600">(${escapeHTML(st?.enrolledId || '')})</span></p>
+                        <p class="text-[11px] text-slate-500">${escapeHTML(rc.term)} • ${escapeHTML(rc.fileName)}</p>
+                        ${rc.remarks ? `<p class="text-[11px] text-slate-600 mt-0.5 italic">"${escapeHTML(rc.remarks)}"</p>` : ''}
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <a href="${rc.fileData}" download="${escapeHTML(rc.fileName)}" class="px-2.5 py-1.5 rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100 text-[11px] font-semibold"><i class="fa-solid fa-download"></i></a>
+                        ${canUpload ? `<button onclick="deleteUploadedReportCard('${rc.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-[11px]"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateStudentMark(studentId, subject, val) {
+      if (!state.exams[studentId]) state.exams[studentId] = {};
+      state.exams[studentId][subject] = Math.max(0, Math.min(100, Number(val || 0)));
+      saveState();
+      renderAcademics();
+    }
+
+    function openPrintableReportCardModal(studentId) {
+      const s = state.students.find(st => st.id === studentId);
+      if (!s) return;
+      const m = state.exams[s.id] || {};
+      const total = SUBJECTS.reduce((sum, sub) => sum + Number(m[sub] || 0), 0);
+      const pct = Math.round(total / SUBJECTS.length);
+      const gradeLetter = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : pct >= 40 ? 'D' : 'F';
+
+      openModal(`
+        <div class="p-6 space-y-5">
+          <div class="flex items-center justify-between border-b pb-4">
+            <div>
+              <h3 class="text-lg font-extrabold text-indigo-700">VidyaERP — Progress Report Card</h3>
+              <p class="text-xs text-slate-500">Academic Session 2026–2027</p>
+            </div>
+            <button onclick="closeModal()" class="no-print text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-4 rounded-xl border">
+            <p><span class="text-slate-500">Student:</span> <strong>${escapeHTML(s.name)}</strong></p>
+            <p><span class="text-slate-500">Class:</span> <strong>${escapeHTML(s.grade)}</strong></p>
+            <p><span class="text-slate-500">Enrolled ID:</span> <strong class="font-mono">${escapeHTML(s.enrolledId || '—')}</strong></p>
+            <p><span class="text-slate-500">Enrolled Code:</span> <strong class="font-mono">${escapeHTML(s.enrolledCode || '—')}</strong></p>
+          </div>
+          <table class="w-full text-xs border-collapse border border-slate-200">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="p-2.5 border text-left">Subject</th>
+                <th class="p-2.5 border text-center">Max Marks</th>
+                <th class="p-2.5 border text-center">Marks Obtained</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${SUBJECTS.map(sub => `
+                <tr>
+                  <td class="p-2.5 border font-semibold">${sub}</td>
+                  <td class="p-2.5 border text-center">100</td>
+                  <td class="p-2.5 border text-center font-mono font-bold">${m[sub] ?? 0}</td>
+                </tr>
+              `).join('')}
+              <tr class="bg-indigo-50 font-bold">
+                <td class="p-2.5 border">Total / Overall</td>
+                <td class="p-2.5 border text-center">${SUBJECTS.length * 100}</td>
+                <td class="p-2.5 border text-center">${total} (${pct}% • Grade ${gradeLetter})</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="flex justify-end gap-2 no-print">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Close</button>
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold"><i class="fa-solid fa-print mr-1.5"></i>Print Report Card</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openUploadExamModal() {
+      if (!canUploadExamsAndReportCards()) return showToast('Only HR & Admin can upload exams', 'error');
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center">
+          <h3 class="font-bold text-slate-900">Upload Exam Paper / Schedule</h3>
+          <button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="handleUploadExam(event)" class="p-6 space-y-4">
+          <div><label class="block text-xs font-semibold mb-1">Exam Title *</label><input name="title" required placeholder="e.g. Mid-Term Examination Schedule" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Class *</label><select name="grade" class="w-full px-3 py-2 rounded-xl border text-xs bg-white">${buildClassOptionsHTML(acadGrade, true, 'All Classes')}</select></div>
+            <div><label class="block text-xs font-semibold mb-1">Subject *</label><input name="subject" required placeholder="e.g. All Subjects / Math" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">Exam Date *</label><input name="examDate" type="date" required value="${todayISO()}" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div><label class="block text-xs font-semibold mb-1">File (PDF, PNG, JPG, CSV) *</label><input name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.csv" class="w-full text-xs" /></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Upload Exam</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function handleUploadExam(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const file = fd.get('file');
+      if (!file || !file.size) return showToast('Please select a file', 'error');
+      const fileData = await readFileAsDataURL(file);
+      state.uploadedExams.unshift({
+        id: 'EXM-' + Date.now().toString().slice(-6),
+        title: fd.get('title').trim(),
+        grade: fd.get('grade'),
+        subject: fd.get('subject').trim(),
+        examDate: fd.get('examDate'),
+        fileName: file.name,
+        fileData,
+        uploadedBy: `${currentUser.name} (${currentUser.role.toUpperCase()})`,
+        uploadedAt: todayISO()
+      });
+      saveState();
+      closeModal();
+      renderAcademics();
+      showToast('Exam file uploaded successfully', 'success');
+    }
+
+    function deleteUploadedExam(id) {
+      state.uploadedExams = state.uploadedExams.filter(ex => ex.id !== id);
+      saveState();
+      renderAcademics();
+      showToast('Exam file deleted', 'info');
+    }
+
+    function openUploadMarksCSVModal() {
+      if (!canUploadExamsAndReportCards()) return showToast('Only HR & Admin can upload marks CSV', 'error');
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center">
+          <h3 class="font-bold text-slate-900">Bulk Upload Exam Marks (CSV)</h3>
+          <button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="handleUploadMarksCSV(event)" class="p-6 space-y-4">
+          <div class="p-3.5 rounded-xl bg-slate-50 border text-xs text-slate-600 space-y-2">
+            <p>Upload a CSV file with columns: <code class="font-mono font-bold text-indigo-700">EnrolledID,Math,Science,English,Social,Computer</code></p>
+            <button type="button" onclick="downloadSampleMarksCSV()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700"><i class="fa-solid fa-download mr-1.5"></i>Download Sample CSV Template</button>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">Select CSV File *</label><input name="csvFile" type="file" required accept=".csv" class="w-full text-xs" /></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Import Marks</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function downloadSampleMarksCSV() {
+      const sampleRows = state.students.length > 0
+        ? state.students.slice(0, 5).map(s => [s.enrolledId || s.id, 85, 88, 90, 82, 94])
+        : [['EID-2026-001', 85, 88, 90, 82, 94]];
+      downloadCSV('sample_marks_upload.csv', ['EnrolledID', ...SUBJECTS], sampleRows);
+    }
+
+    async function handleUploadMarksCSV(e) {
+      e.preventDefault();
+      const file = new FormData(e.target).get('csvFile');
+      if (!file) return;
+      const text = await readFileAsText(file);
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let updated = 0;
+      lines.slice(1).forEach(line => {
+        const cols = line.split(',').map(c => c.trim());
+        const key = cols[0];
+        const st = state.students.find(s => s.enrolledId === key || s.id === key);
+        if (st) {
+          state.exams[st.id] = {};
+          SUBJECTS.forEach((sub, idx) => {
+            state.exams[st.id][sub] = Math.max(0, Math.min(100, Number(cols[idx + 1] || 0)));
+          });
+          updated++;
+        }
+      });
+      saveState();
+      closeModal();
+      renderAcademics();
+      showToast(`Imported marks for ${updated} student(s)`, updated > 0 ? 'success' : 'warning');
+    }
+
+    function openUploadReportCardModal() {
+      if (!canUploadExamsAndReportCards()) return showToast('Only HR & Admin can upload report cards', 'error');
+      if (state.students.length === 0) return showToast('Admit at least one student first', 'warning');
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center">
+          <h3 class="font-bold text-slate-900">Upload Student Report Card</h3>
+          <button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="handleUploadReportCard(event)" class="p-6 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Select Student *</label>
+            <select name="studentId" required class="w-full px-3 py-2 rounded-xl border text-xs bg-white">
+              ${state.students.map(s => `<option value="${s.id}">${escapeHTML(s.name)} — ${escapeHTML(s.grade)} (${escapeHTML(s.enrolledId || s.id)})</option>`).join('')}
+            </select>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">Term / Exam Name *</label><input name="term" required placeholder="e.g. Term 1 Final Report Card" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Remarks (optional)</label><input name="remarks" placeholder="e.g. Excellent academic performance" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Report Card File (PDF, PNG, JPG) *</label><input name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg" class="w-full text-xs" /></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold">Upload Report Card</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function handleUploadReportCard(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const file = fd.get('file');
+      if (!file || !file.size) return showToast('Please choose a file', 'error');
+      const fileData = await readFileAsDataURL(file);
+      state.uploadedReportCards.unshift({
+        id: 'RC-' + Date.now().toString().slice(-6),
+        studentId: fd.get('studentId'),
+        term: fd.get('term').trim(),
+        remarks: fd.get('remarks').trim(),
+        fileName: file.name,
+        fileData,
+        uploadedBy: `${currentUser.name} (${currentUser.role.toUpperCase()})`,
+        uploadedAt: todayISO()
+      });
+      saveState();
+      closeModal();
+      renderAcademics();
+      showToast('Report card uploaded & synced to Parent Portal', 'success');
+    }
+
+    function deleteUploadedReportCard(id) {
+      state.uploadedReportCards = state.uploadedReportCards.filter(rc => rc.id !== id);
+      saveState();
+      renderAcademics();
+      showToast('Report card deleted', 'info');
+    }
+
+    // =========================================================================
+    // 10. FEE MANAGEMENT MODULE
+    // =========================================================================
+    function renderFees() {
+      const q = feeSearch.toLowerCase();
+      const filtered = state.fees.filter(f => {
+        const st = state.students.find(s => s.id === f.studentId);
+        const matchesStatus = feeFilter === 'ALL' || f.status === feeFilter;
+        const matchesQ = !q ||
+          f.id.toLowerCase().includes(q) ||
+          f.title.toLowerCase().includes(q) ||
+          (st && (st.name.toLowerCase().includes(q) || (st.enrolledId || '').toLowerCase().includes(q)));
+        return matchesStatus && matchesQ;
+      });
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" value="${escapeHTML(feeSearch)}" oninput="feeSearch=this.value; renderFees()" placeholder="Search invoice, student, Enrolled ID..." class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs w-60" />
+              <div class="flex gap-1 p-1 bg-slate-100 rounded-xl">
+                ${['ALL', 'Paid', 'Partial', 'Pending'].map(st => `
+                  <button onclick="feeFilter='${st}'; renderFees()" class="px-3 py-1 rounded-lg text-xs font-bold ${feeFilter === st ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">${st}</button>
+                `).join('')}
+              </div>
+            </div>
+            <button onclick="openCreateInvoiceModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+              <i class="fa-solid fa-plus mr-1.5"></i>Create Invoice
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            ${filtered.length === 0 ? `
+              <div class="p-12 text-center text-xs text-slate-400">
+                <i class="fa-solid fa-file-invoice-dollar text-3xl text-slate-300 mb-2 block"></i>
+                No fee invoices found.
+              </div>
+            ` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[820px]">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                      <th class="px-4 py-3">Invoice</th>
+                      <th class="px-4 py-3">Student &amp; Enrolled ID</th>
+                      <th class="px-4 py-3 text-right">Amount</th>
+                      <th class="px-4 py-3 text-right">Paid</th>
+                      <th class="px-4 py-3 text-center">Status</th>
+                      <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 text-xs">
+                    ${filtered.map(f => {
+                      const st = state.students.find(s => s.id === f.studentId);
+                      const badge = f.status === 'Paid' ? 'bg-emerald-100 text-emerald-700' : f.status === 'Partial' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700';
+                      return `
+                        <tr class="hover:bg-slate-50/50">
+                          <td class="px-4 py-3">
+                            <p class="font-mono font-bold text-slate-900">${escapeHTML(f.id)}</p>
+                            <p class="text-[11px] text-slate-500">${escapeHTML(f.title)} • Due ${escapeHTML(f.dueDate)}</p>
+                          </td>
+                          <td class="px-4 py-3">
+                            <p class="font-bold text-slate-800">${escapeHTML(st ? st.name : f.studentId)}</p>
+                            <span class="text-[10px] font-mono font-bold text-indigo-600">${escapeHTML(st?.enrolledId || '—')} • ${escapeHTML(st?.grade || '')}</span>
+                          </td>
+                          <td class="px-4 py-3 text-right font-bold text-slate-900">${formatINR(f.amount)}</td>
+                          <td class="px-4 py-3 text-right font-bold text-emerald-700">${formatINR(f.paid)}</td>
+                          <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${badge}">${f.status}</span></td>
+                          <td class="px-4 py-3 text-right space-x-1.5">
+                            ${f.status !== 'Paid' ? `<button onclick="openRecordPaymentModal('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">Record Pay</button>` : ''}
+                            ${Number(f.paid) > 0 ? `<button onclick="openPrintableReceiptModal('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold"><i class="fa-solid fa-receipt mr-1"></i>Receipt</button>` : ''}
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function openCreateInvoiceModal() {
+      if (state.students.length === 0) return showToast('Admit at least one student first', 'warning');
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center">
+          <h3 class="font-bold text-slate-900">Create Fee Invoice</h3>
+          <button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="handleCreateInvoice(event)" class="p-6 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Student *</label>
+            <select name="studentId" required class="w-full px-3 py-2 rounded-xl border text-xs bg-white">
+              ${state.students.map(s => `<option value="${s.id}">${escapeHTML(s.name)} — ${escapeHTML(s.grade)} (${escapeHTML(s.enrolledId || s.id)})</option>`).join('')}
+            </select>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">Fee Description *</label><input name="title" required placeholder="e.g. Term 2 Tuition Fee" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Amount (₹) *</label><input name="amount" type="number" min="1" required placeholder="15000" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Due Date *</label><input name="dueDate" type="date" required value="${todayISO()}" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Generate Invoice</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function handleCreateInvoice(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.fees.unshift({
+        id: 'INV-' + Date.now().toString().slice(-6),
+        studentId: fd.get('studentId'),
+        title: fd.get('title').trim(),
+        amount: Number(fd.get('amount')),
+        paid: 0,
+        dueDate: fd.get('dueDate'),
+        status: 'Pending',
+        payments: []
+      });
+      saveState();
+      closeModal();
+      if (currentView === 'fees') renderFees();
+      else if (currentView === 'dashboard') renderDashboard();
+      showToast('Fee invoice created', 'success');
+    }
+
+    function openRecordPaymentModal(feeId) {
+      const f = state.fees.find(x => x.id === feeId);
+      if (!f) return;
+      const st = state.students.find(s => s.id === f.studentId);
+      const balance = Math.max(0, Number(f.amount) - Number(f.paid));
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center">
+          <div>
+            <h3 class="font-bold text-slate-900">Record Fee Payment</h3>
+            <p class="text-xs text-slate-500">${escapeHTML(f.id)} • ${escapeHTML(st ? st.name : '')} (${escapeHTML(st?.enrolledId || '')})</p>
+          </div>
+          <button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="handleRecordPayment(event, '${f.id}')" class="p-6 space-y-4">
+          <div class="p-3 rounded-xl bg-slate-50 border text-xs flex justify-between">
+            <span>Remaining Balance:</span>
+            <strong class="text-rose-600">${formatINR(balance)}</strong>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Amount Paid (₹) *</label><input name="amount" type="number" min="1" max="${balance}" value="${balance}" required class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Payment Mode *</label>
+              <select name="mode" class="w-full px-3 py-2 rounded-xl border text-xs bg-white">
+                <option>UPI</option><option>Card</option><option>Net Banking</option><option>Cash</option>
+              </select>
+            </div>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">Transaction Reference</label><input name="ref" placeholder="Optional UTR / Ref No." class="w-full px-3 py-2 rounded-xl border text-xs font-mono" /></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Confirm Payment</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function handleRecordPayment(e, feeId) {
+      e.preventDefault();
+      const f = state.fees.find(x => x.id === feeId);
+      if (!f) return;
+      const fd = new FormData(e.target);
+      const amt = Number(fd.get('amount') || 0);
+      f.paid = Number(f.paid || 0) + amt;
+      f.status = f.paid >= f.amount ? 'Paid' : f.paid > 0 ? 'Partial' : 'Pending';
+      f.payments = f.payments || [];
+      f.payments.push({
+        date: todayISO(),
+        amount: amt,
+        mode: fd.get('mode'),
+        ref: fd.get('ref').trim() || ('TXN' + Date.now().toString().slice(-6))
+      });
+      saveState();
+      closeModal();
+      renderFees();
+      showToast(`Recorded payment of ${formatINR(amt)}`, 'success');
+    }
+
+    function openPrintableReceiptModal(feeId) {
+      const f = state.fees.find(x => x.id === feeId);
+      if (!f) return;
+      const st = state.students.find(s => s.id === f.studentId);
+      const lastPay = (f.payments || [])[f.payments.length - 1] || { date: todayISO(), mode: 'N/A', ref: 'N/A' };
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex justify-between items-center border-b pb-3">
+            <div>
+              <h3 class="text-base font-extrabold text-indigo-700">VidyaERP — Official Fee Receipt</h3>
+              <p class="text-[11px] text-slate-500 font-mono">Invoice: ${escapeHTML(f.id)} • Date: ${escapeHTML(lastPay.date)}</p>
+            </div>
+            <button onclick="closeModal()" class="no-print text-slate-400"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3.5 rounded-xl border">
+            <p><span class="text-slate-500">Student:</span> <strong>${escapeHTML(st?.name || f.studentId)}</strong></p>
+            <p><span class="text-slate-500">Class:</span> <strong>${escapeHTML(st?.grade || '—')}</strong></p>
+            <p><span class="text-slate-500">Enrolled ID:</span> <strong class="font-mono">${escapeHTML(st?.enrolledId || '—')}</strong></p>
+            <p><span class="text-slate-500">Enrolled Code:</span> <strong class="font-mono">${escapeHTML(st?.enrolledCode || '—')}</strong></p>
+          </div>
+          <div class="text-xs space-y-2 border-t border-b py-3">
+            <div class="flex justify-between"><span>Description</span><strong>${escapeHTML(f.title)}</strong></div>
+            <div class="flex justify-between"><span>Total Billed</span><strong>${formatINR(f.amount)}</strong></div>
+            <div class="flex justify-between text-emerald-700"><span>Total Paid</span><strong>${formatINR(f.paid)}</strong></div>
+            <div class="flex justify-between text-rose-600"><span>Balance Due</span><strong>${formatINR(Math.max(0, f.amount - f.paid))}</strong></div>
+            <div class="flex justify-between text-slate-500"><span>Payment Mode / Ref</span><span class="font-mono">${escapeHTML(lastPay.mode)} • ${escapeHTML(lastPay.ref)}</span></div>
+          </div>
+          <div class="flex justify-end gap-2 no-print">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Close</button>
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold"><i class="fa-solid fa-print mr-1.5"></i>Print Receipt</button>
+          </div>
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // 11. REPORTS & CSV EXPORT MODULE
+    // =========================================================================
+    function renderReports() {
+      const rows = (state.reports[activeReportTab] || []).filter(r => {
+        if (!reportSearch) return true;
+        return JSON.stringify(r).toLowerCase().includes(reportSearch.toLowerCase());
+      });
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <button onclick="activeReportTab='academic'; renderReports()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${activeReportTab === 'academic' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Academic Report</button>
+              <button onclick="activeReportTab='attendance'; renderReports()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${activeReportTab === 'attendance' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Attendance Report</button>
+              <button onclick="activeReportTab='fees'; renderReports()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${activeReportTab === 'fees' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Fee Collection Report</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" value="${escapeHTML(reportSearch)}" oninput="reportSearch=this.value; renderReports()" placeholder="Filter rows..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-44" />
+              <button onclick="openAddReportModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i>Add Entry</button>
+              <button onclick="exportActiveReportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"><i class="fa-solid fa-file-csv mr-1"></i>Export CSV</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            ${rows.length === 0 ? `
+              <div class="p-12 text-center text-xs text-slate-400">
+                <i class="fa-solid fa-file-csv text-3xl text-slate-300 mb-2 block"></i>
+                No entries in this report yet. Click <strong>+ Add Entry</strong> to create rows for CSV export.
+              </div>
+            ` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[780px]">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                      <th class="px-4 py-3">Student</th>
+                      <th class="px-4 py-3">Enrolled ID</th>
+                      <th class="px-4 py-3">Enrolled Code</th>
+                      <th class="px-4 py-3">Class</th>
+                      <th class="px-4 py-3">${activeReportTab === 'academic' ? 'Score / Grade' : activeReportTab === 'attendance' ? 'Attendance %' : 'Amount / Status'}</th>
+                      <th class="px-4 py-3">Remarks</th>
+                      <th class="px-4 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 text-xs">
+                    ${rows.map(r => `
+                      <tr class="hover:bg-slate-50/50">
+                        <td class="px-4 py-3 font-bold text-slate-900">${escapeHTML(r.studentName)}</td>
+                        <td class="px-4 py-3 font-mono text-indigo-700 font-semibold">${escapeHTML(r.enrolledId || '—')}</td>
+                        <td class="px-4 py-3 font-mono text-violet-700 font-semibold">${escapeHTML(r.enrolledCode || '—')}</td>
+                        <td class="px-4 py-3">${escapeHTML(r.grade)}</td>
+                        <td class="px-4 py-3 font-bold">${escapeHTML(r.metric)}</td>
+                        <td class="px-4 py-3 text-slate-500">${escapeHTML(r.remarks || '—')}</td>
+                        <td class="px-4 py-3 text-right">
+                          <button onclick="deleteReportRow('${r.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[11px]"><i class="fa-solid fa-trash-can"></i></button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddReportModal() {
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center">
+          <h3 class="font-bold text-slate-900">Add ${activeReportTab.toUpperCase()} Report Entry</h3>
+          <button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="handleAddReportEntry(event)" class="p-6 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Student Name *</label><input name="studentName" required placeholder="e.g. Aarav Sharma" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Class *</label><select name="grade" class="w-full px-3 py-2 rounded-xl border text-xs bg-white">${buildClassOptionsHTML(CLASSES[0])}</select></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Enrolled ID *</label><input name="enrolledId" required placeholder="EID-2026-001" class="w-full px-3 py-2 rounded-xl border text-xs font-mono" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Enrolled Code *</label><input name="enrolledCode" required placeholder="ENR-2026-001" class="w-full px-3 py-2 rounded-xl border text-xs font-mono" /></div>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">${activeReportTab === 'academic' ? 'Score / Grade *' : activeReportTab === 'attendance' ? 'Attendance % *' : 'Fee Amount & Status *'}</label><input name="metric" required placeholder="${activeReportTab === 'academic' ? '92% (A+)' : activeReportTab === 'attendance' ? '96%' : '₹25,000 - Paid'}" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Remarks</label><input name="remarks" placeholder="Optional notes" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Save Entry</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function handleAddReportEntry(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.reports[activeReportTab].unshift({
+        id: 'RPT-' + Date.now().toString().slice(-6),
+        studentName: fd.get('studentName').trim(),
+        enrolledId: fd.get('enrolledId').trim().toUpperCase(),
+        enrolledCode: fd.get('enrolledCode').trim().toUpperCase(),
+        grade: fd.get('grade'),
+        metric: fd.get('metric').trim(),
+        remarks: fd.get('remarks').trim()
+      });
+      saveState();
+      closeModal();
+      renderReports();
+      showToast('Report entry added', 'success');
+    }
+
+    function deleteReportRow(id) {
+      state.reports[activeReportTab] = state.reports[activeReportTab].filter(r => r.id !== id);
+      saveState();
+      renderReports();
+      showToast('Entry removed', 'info');
+    }
+
+    function exportActiveReportCSV() {
+      const list = state.reports[activeReportTab] || [];
+      if (list.length === 0) return showToast('No report entries to export', 'warning');
+      const filename = `${activeReportTab}_report.csv`;
+      const headers = ['Student Name', 'Enrolled ID', 'Enrolled Code', 'Class', 'Metric', 'Remarks'];
+      const rows = list.map(r => [r.studentName, r.enrolledId, r.enrolledCode, r.grade, r.metric, r.remarks]);
+      downloadCSV(filename, headers, rows);
+    }
+
+    // =========================================================================
+    // 12. STAFF & HR MODULE
+    // =========================================================================
+    function renderStaff() {
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <button onclick="activeStaffTab='directory'; renderStaff()" class="px-4 py-1.5 rounded-lg text-xs font-bold ${activeStaffTab === 'directory' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Staff Directory (${state.staff.length})</button>
+              <button onclick="activeStaffTab='leaves'; renderStaff()" class="px-4 py-1.5 rounded-lg text-xs font-bold ${activeStaffTab === 'leaves' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Leave Requests (${state.leaves.length})</button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${canUploadExamsAndReportCards() ? `<button onclick="activeAcadTab='exams'; navigate('academics')" class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold"><i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>HR Exam &amp; Report Uploads</button>` : ''}
+              ${activeStaffTab === 'directory'
+                ? `<button onclick="openAddStaffModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"><i class="fa-solid fa-user-plus mr-1.5"></i>Add Staff</button>`
+                : `<button onclick="openApplyLeaveModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"><i class="fa-solid fa-calendar-plus mr-1.5"></i>Apply Leave</button>`}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            ${activeStaffTab === 'directory' ? (
+              state.staff.length === 0 ? `<div class="p-12 text-center text-xs text-slate-400">No staff members added yet.</div>` : `
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="bg-slate-50 border-b text-[11px] font-semibold uppercase text-slate-500">
+                        <th class="px-4 py-3">Staff Name</th>
+                        <th class="px-4 py-3">Department / Role</th>
+                        <th class="px-4 py-3">Contact</th>
+                        <th class="px-4 py-3 text-right">Monthly Salary</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs">
+                      ${state.staff.map(st => `
+                        <tr>
+                          <td class="px-4 py-3 font-bold text-slate-900">${escapeHTML(st.name)}</td>
+                          <td class="px-4 py-3">${escapeHTML(st.dept)} • ${escapeHTML(st.designation)}</td>
+                          <td class="px-4 py-3 font-mono">${escapeHTML(st.phone)}</td>
+                          <td class="px-4 py-3 text-right font-bold">${formatINR(st.salary)}</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `
+            ) : (
+              state.leaves.length === 0 ? `<div class="p-12 text-center text-xs text-slate-400">No leave requests submitted yet.</div>` : `
+                <div class="divide-y divide-slate-100">
+                  ${state.leaves.map(l => `
+                    <div class="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div>
+                        <p class="font-bold text-slate-900">${escapeHTML(l.staffName)} <span class="font-normal text-slate-500">(${escapeHTML(l.dates)})</span></p>
+                        <p class="text-slate-600 mt-0.5">${escapeHTML(l.reason)}</p>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${l.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' : l.status === 'Rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${l.status}</span>
+                        ${l.status === 'Pending' && canUploadExamsAndReportCards() ? `
+                          <button onclick="updateLeaveStatus('${l.id}', 'Approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">Approve</button>
+                          <button onclick="updateLeaveStatus('${l.id}', 'Rejected')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-semibold">Reject</button>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              `
+            )}
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddStaffModal() {
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center"><h3 class="font-bold">Add Staff Member</h3><button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+        <form onsubmit="handleAddStaff(event)" class="p-6 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Full Name *</label><input name="name" required class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Department *</label><input name="dept" required placeholder="Mathematics / HR" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Designation *</label><input name="designation" required placeholder="Senior Teacher" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Phone *</label><input name="phone" required class="w-full px-3 py-2 rounded-xl border text-xs font-mono" /></div>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">Monthly Salary (₹) *</label><input name="salary" type="number" required placeholder="45000" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Add Staff</button></div>
+        </form>
+      `);
+    }
+
+    function handleAddStaff(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.staff.push({
+        id: 'STF-' + Date.now().toString().slice(-5),
+        name: fd.get('name').trim(),
+        dept: fd.get('dept').trim(),
+        designation: fd.get('designation').trim(),
+        phone: fd.get('phone').trim(),
+        salary: Number(fd.get('salary') || 0)
+      });
+      saveState();
+      closeModal();
+      renderStaff();
+      showToast('Staff member added', 'success');
+    }
+
+    function openApplyLeaveModal() {
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center"><h3 class="font-bold">Apply for Leave</h3><button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+        <form onsubmit="handleApplyLeave(event)" class="p-6 space-y-4">
+          <div><label class="block text-xs font-semibold mb-1">Staff Name *</label><input name="staffName" required value="${escapeHTML(currentUser.name)}" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Leave Dates *</label><input name="dates" required placeholder="e.g. 12 Dec - 14 Dec" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Reason *</label><textarea name="reason" required rows="3" class="w-full px-3 py-2 rounded-xl border text-xs"></textarea></div>
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Submit Leave</button></div>
+        </form>
+      `);
+    }
+
+    function handleApplyLeave(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.leaves.unshift({
+        id: 'LV-' + Date.now().toString().slice(-5),
+        staffName: fd.get('staffName').trim(),
+        dates: fd.get('dates').trim(),
+        reason: fd.get('reason').trim(),
+        status: 'Pending'
+      });
+      saveState();
+      closeModal();
+      renderStaff();
+      showToast('Leave request submitted', 'success');
+    }
+
+    function updateLeaveStatus(id, status) {
+      const lv = state.leaves.find(l => l.id === id);
+      if (lv) lv.status = status;
+      saveState();
+      renderStaff();
+      showToast(`Leave ${status}`, 'info');
+    }
+
+    // =========================================================================
+    // 13. CAMPUS OPS, CIRCULARS & PTM BULK / INDIVIDUAL SMS
+    // =========================================================================
+    function renderCampus() {
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <button onclick="activeCampusTab='circulars'; renderCampus()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${activeCampusTab === 'circulars' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Circulars (${state.circulars.length})</button>
+              <button onclick="activeCampusTab='smslogs'; renderCampus()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${activeCampusTab === 'smslogs' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">SMS Delivery Log (${state.smsLogs.length})</button>
+              <button onclick="activeCampusTab='transport'; renderCampus()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${activeCampusTab === 'transport' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Transport (${state.transport.length})</button>
+              <button onclick="activeCampusTab='library'; renderCampus()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold ${activeCampusTab === 'library' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Library (${state.library.length})</button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openPostCircularModal(false)" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"><i class="fa-solid fa-bullhorn mr-1.5"></i>Post Circular</button>
+              <button onclick="openPostCircularModal(true)" class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold"><i class="fa-solid fa-comment-sms mr-1.5"></i>Send PTM SMS</button>
+              ${activeCampusTab === 'transport' ? `<button onclick="openAddRouteModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">+ Add Route</button>` : ''}
+              ${activeCampusTab === 'library' ? `<button onclick="openAddBookModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">+ Add Book</button>` : ''}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+            ${activeCampusTab === 'circulars' ? renderCircularsListHTML() :
+              activeCampusTab === 'smslogs' ? renderSMSLogsHTML() :
+              activeCampusTab === 'transport' ? renderTransportHTML() : renderLibraryHTML()}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCircularsListHTML() {
+      if (state.circulars.length === 0) return `<div class="py-10 text-center text-xs text-slate-400">No circulars posted yet.</div>`;
+      return `
+        <div class="space-y-3">
+          ${state.circulars.map(c => `
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">${escapeHTML(c.category)}</span>
+                  ${c.smsSent ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700"><i class="fa-solid fa-check mr-1"></i>${c.smsMode === 'individual' ? 'Personal SMS Sent' : `Bulk SMS (${c.smsCount})`}</span>` : ''}
+                </div>
+                <span class="text-[11px] font-mono text-slate-400">${escapeHTML(c.date)}</span>
+              </div>
+              <h4 class="font-bold text-sm text-slate-900">${escapeHTML(c.title)}</h4>
+              <p class="text-xs text-slate-600 mt-1">${escapeHTML(c.body)}</p>
+              ${c.ptmDate ? `<p class="text-[11px] text-violet-700 font-semibold mt-2"><i class="fa-solid fa-calendar-day mr-1"></i>PTM: ${escapeHTML(c.ptmDate)} • ${escapeHTML(c.ptmTime)} • ${escapeHTML(c.ptmVenue)}</p>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderSMSLogsHTML() {
+      if (state.smsLogs.length === 0) return `<div class="py-10 text-center text-xs text-slate-400">No SMS broadcasts sent yet.</div>`;
+      return `
+        <div class="space-y-3">
+          ${state.smsLogs.map(log => `
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${log.mode === 'individual' ? 'bg-sky-100 text-sky-700' : 'bg-violet-100 text-violet-700'}">${escapeHTML(log.mode)} SMS</span>
+                  <span class="font-bold text-slate-900">${log.recipients.length} Recipient(s)</span>
+                </div>
+                <span class="text-[11px] text-slate-400 font-mono">${escapeHTML(log.sentAt)}</span>
+              </div>
+              <p class="text-slate-700 bg-white p-2.5 rounded-lg border mt-2 font-mono text-[11px]">${escapeHTML(log.message)}</p>
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                ${log.recipients.map(r => `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-mono">${escapeHTML(r.parentName)} (+91 ${escapeHTML(r.phone)}) ✓</span>`).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function getDeduplicatedParentRecipients() {
+      const map = new Map();
+      state.students.forEach(s => {
+        const phone = String(s.parentPhone || '').replace(/\D/g, '');
+        if (phone.length === 10) {
+          const key = `${phone}_${s.id}`;
+          map.set(key, {
+            id: key,
+            phone,
+            parentName: s.parentName || 'Parent',
+            studentName: s.name,
+            studentId: s.id,
+            grade: s.grade
+          });
+        }
+      });
+      state.users.filter(u => u.role === 'parent' && u.active).forEach(u => {
+        const phone = String(u.phone || '').replace(/\D/g, '');
+        if (phone.length === 10) {
+          const st = state.students.find(s => s.id === u.studentId);
+          const key = `${phone}_${u.studentId || u.id}`;
+          if (!map.has(key)) {
+            map.set(key, {
+              id: key,
+              phone,
+              parentName: u.name,
+              studentName: st ? st.name : 'Student',
+              studentId: u.studentId || '',
+              grade: st ? st.grade : 'General'
+            });
+          }
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function openPostCircularModal(isPTM = false) {
+      const allRecipients = getDeduplicatedParentRecipients();
+      ptmModalState = {
+        sendSms: isPTM,
+        mode: 'bulk',
+        gradeFilter: 'ALL',
+        search: '',
+        selectedIds: new Set(allRecipients.map(r => r.id)),
+        individualId: allRecipients[0] ? allRecipients[0].id : '',
+        date: todayISO(),
+        time: '10:00 AM - 01:00 PM',
+        venue: 'School Main Auditorium'
+      };
+
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center">
+          <h3 class="font-bold text-slate-900">${isPTM ? 'Send Parent-Teacher Meeting (PTM) SMS' : 'Post School Circular'}</h3>
+          <button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="handlePostCircular(event)" class="p-6 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Category *</label>
+              <select id="circ-category" name="category" onchange="onCircularCategoryChange(this.value)" class="w-full px-3 py-2 rounded-xl border text-xs bg-white">
+                <option value="Parent-Teacher Meeting (PTM)" ${isPTM ? 'selected' : ''}>Parent-Teacher Meeting (PTM)</option>
+                <option value="General" ${!isPTM ? 'selected' : ''}>General</option>
+                <option value="Exam">Exam</option>
+                <option value="Holiday">Holiday</option>
+                <option value="Urgent">Urgent</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Title *</label>
+              <input id="circ-title" name="title" required value="${isPTM ? 'Parent-Teacher Meeting (PTM) Invitation' : ''}" placeholder="Circular headline" class="w-full px-3 py-2 rounded-xl border text-xs" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1">Circular Details *</label>
+            <textarea id="circ-body" name="body" required rows="2" placeholder="Write announcement details..." class="w-full px-3 py-2 rounded-xl border text-xs">${isPTM ? 'Dear Parents, you are invited to attend the upcoming Parent-Teacher Meeting to review your child’s academic progress.' : ''}</textarea>
+          </div>
+
+          <!-- PTM SMS Toggle -->
+          <div class="p-3.5 rounded-xl bg-violet-50 border border-violet-200 space-y-3">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input id="ptm-sms-toggle" type="checkbox" ${isPTM ? 'checked' : ''} onchange="ptmModalState.sendSms=this.checked; refreshPTMSMSPanel()" class="rounded text-violet-600" />
+              <span class="text-xs font-bold text-violet-900">Send SMS to Parents' Registered Mobile Numbers (Bulk / Individual)</span>
+            </label>
+            <div id="ptm-sms-panel"></div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Publish &amp; Send</button>
+          </div>
+        </form>
+      `, 'max-w-2xl');
+      refreshPTMSMSPanel();
+    }
+
+    function onCircularCategoryChange(val) {
+      if (val === 'Parent-Teacher Meeting (PTM)') {
+        document.getElementById('ptm-sms-toggle').checked = true;
+        ptmModalState.sendSms = true;
+        refreshPTMSMSPanel();
+      }
+    }
+
+    function buildDefaultPTMSMS() {
+      if (ptmModalState.mode === 'individual') {
+        const rec = getDeduplicatedParentRecipients().find(r => r.id === ptmModalState.individualId);
+        if (rec) {
+          return `Dear ${rec.parentName}, you are requested to attend an individual PTM for ${rec.studentName} (${rec.grade}) on ${ptmModalState.date} at ${ptmModalState.time}, Venue: ${ptmModalState.venue}. - VidyaERP`;
+        }
+      }
+      return `Dear Parent, Parent-Teacher Meeting (PTM) is scheduled on ${ptmModalState.date} (${ptmModalState.time}) at ${ptmModalState.venue}. Please attend. - VidyaERP`;
+    }
+
+    function refreshPTMSMSPanel() {
+      const panel = document.getElementById('ptm-sms-panel');
+      if (!panel) return;
+      if (!ptmModalState.sendSms) {
+        panel.innerHTML = '';
+        return;
+      }
+
+      const all = getDeduplicatedParentRecipients();
+      const filtered = all.filter(r => {
+        const matchGrade = ptmModalState.gradeFilter === 'ALL' || r.grade === ptmModalState.gradeFilter;
+        const q = ptmModalState.search.toLowerCase();
+        const matchQ = !q || r.parentName.toLowerCase().includes(q) || r.studentName.toLowerCase().includes(q) || r.phone.includes(q);
+        return matchGrade && matchQ;
+      });
+
+      panel.innerHTML = `
+        <div class="space-y-3 pt-2 border-t border-violet-200/80">
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block text-[10px] font-bold text-violet-800 mb-0.5">PTM Date</label><input type="date" value="${ptmModalState.date}" onchange="ptmModalState.date=this.value; document.getElementById('ptm-sms-text').value=buildDefaultPTMSMS()" class="w-full px-2.5 py-1.5 rounded-lg border text-xs bg-white" /></div>
+            <div><label class="block text-[10px] font-bold text-violet-800 mb-0.5">Time</label><input type="text" value="${escapeHTML(ptmModalState.time)}" onchange="ptmModalState.time=this.value; document.getElementById('ptm-sms-text').value=buildDefaultPTMSMS()" class="w-full px-2.5 py-1.5 rounded-lg border text-xs bg-white" /></div>
+            <div><label class="block text-[10px] font-bold text-violet-800 mb-0.5">Venue</label><input type="text" value="${escapeHTML(ptmModalState.venue)}" onchange="ptmModalState.venue=this.value; document.getElementById('ptm-sms-text').value=buildDefaultPTMSMS()" class="w-full px-2.5 py-1.5 rounded-lg border text-xs bg-white" /></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 p-1 bg-white rounded-xl border border-violet-200">
+            <button type="button" onclick="ptmModalState.mode='bulk'; refreshPTMSMSPanel()" class="py-1.5 rounded-lg text-xs font-bold ${ptmModalState.mode === 'bulk' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Bulk SMS</button>
+            <button type="button" onclick="ptmModalState.mode='individual'; refreshPTMSMSPanel()" class="py-1.5 rounded-lg text-xs font-bold ${ptmModalState.mode === 'individual' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Individual SMS</button>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <input type="text" value="${escapeHTML(ptmModalState.search)}" oninput="ptmModalState.search=this.value; refreshPTMSMSPanel()" placeholder="Search parent, student, phone..." class="flex-1 min-w-[150px] px-2.5 py-1.5 rounded-lg border text-xs bg-white" />
+            <select onchange="ptmModalState.gradeFilter=this.value; refreshPTMSMSPanel()" class="px-2.5 py-1.5 rounded-lg border text-xs bg-white">
+              ${buildClassOptionsHTML(ptmModalState.gradeFilter, true, 'All Classes')}
+            </select>
+          </div>
+
+          ${filtered.length === 0 ? `<p class="text-xs text-rose-600 bg-white p-3 rounded-lg border">No registered parent mobile numbers found. Admit students or create Parent accounts first.</p>` : (
+            ptmModalState.mode === 'bulk' ? `
+              <div class="bg-white rounded-xl border p-2.5 space-y-2">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-slate-700">Selected: ${filtered.filter(r => ptmModalState.selectedIds.has(r.id)).length} / ${filtered.length}</span>
+                  <div class="space-x-2">
+                    <button type="button" onclick="toggleAllPTMRecipients(true)" class="text-indigo-600 font-semibold hover:underline">Select All</button>
+                    <button type="button" onclick="toggleAllPTMRecipients(false)" class="text-slate-500 font-semibold hover:underline">Deselect All</button>
+                  </div>
+                </div>
+                <div class="max-h-32 overflow-y-auto divide-y divide-slate-100">
+                  ${filtered.map(r => `
+                    <label class="flex items-center justify-between py-1.5 text-xs cursor-pointer">
+                      <span class="flex items-center gap-2">
+                        <input type="checkbox" ${ptmModalState.selectedIds.has(r.id) ? 'checked' : ''} onchange="togglePTMRecipient('${r.id}', this.checked)" class="rounded text-violet-600" />
+                        <span><strong>${escapeHTML(r.parentName)}</strong> <span class="text-slate-400">(${escapeHTML(r.studentName)} • ${escapeHTML(r.grade)})</span></span>
+                      </span>
+                      <span class="font-mono text-[11px] text-slate-500">+91 ${escapeHTML(r.phone)}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+            ` : `
+              <select onchange="ptmModalState.individualId=this.value; document.getElementById('ptm-sms-text').value=buildDefaultPTMSMS()" class="w-full px-3 py-2 rounded-xl border text-xs bg-white">
+                ${filtered.map(r => `<option value="${r.id}" ${ptmModalState.individualId === r.id ? 'selected' : ''}>${escapeHTML(r.parentName)} (+91 ${escapeHTML(r.phone)}) — ${escapeHTML(r.studentName)} (${escapeHTML(r.grade)})</option>`).join('')}
+              </select>
+            `
+          )}
+
+          <div>
+            <label class="block text-[10px] font-bold text-violet-800 mb-1">SMS Message Preview (Editable)</label>
+            <textarea id="ptm-sms-text" rows="2" class="w-full px-3 py-2 rounded-xl border text-xs font-mono bg-white">${escapeHTML(buildDefaultPTMSMS())}</textarea>
+          </div>
+        </div>
+      `;
+    }
+
+    function togglePTMRecipient(id, checked) {
+      if (checked) ptmModalState.selectedIds.add(id);
+      else ptmModalState.selectedIds.delete(id);
+      refreshPTMSMSPanel();
+    }
+
+    function toggleAllPTMRecipients(selectAll) {
+      const all = getDeduplicatedParentRecipients();
+      all.forEach(r => {
+        if (selectAll) ptmModalState.selectedIds.add(r.id);
+        else ptmModalState.selectedIds.delete(r.id);
+      });
+      refreshPTMSMSPanel();
+    }
+
+    function handlePostCircular(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const category = fd.get('category');
+      const title = fd.get('title').trim();
+      const body = fd.get('body').trim();
+
+      let targetRecipients = [];
+      let smsMsg = '';
+      if (ptmModalState.sendSms) {
+        const all = getDeduplicatedParentRecipients();
+        if (ptmModalState.mode === 'bulk') {
+          targetRecipients = all.filter(r => ptmModalState.selectedIds.has(r.id));
+        } else {
+          const rec = all.find(r => r.id === ptmModalState.individualId);
+          if (rec) targetRecipients = [rec];
+        }
+        if (targetRecipients.length === 0) {
+          showToast('Select at least one parent mobile recipient for SMS', 'error');
+          return;
+        }
+        smsMsg = document.getElementById('ptm-sms-text')?.value.trim() || buildDefaultPTMSMS();
+      }
+
+      const circular = {
+        id: 'CIR-' + Date.now().toString().slice(-6),
+        category,
+        title,
+        body,
+        date: todayISO(),
+        smsSent: targetRecipients.length > 0,
+        smsMode: ptmModalState.mode,
+        smsCount: targetRecipients.length,
+        targetStudentId: ptmModalState.sendSms && ptmModalState.mode === 'individual' ? (targetRecipients[0]?.studentId || '') : '',
+        ptmDate: ptmModalState.sendSms ? ptmModalState.date : '',
+        ptmTime: ptmModalState.sendSms ? ptmModalState.time : '',
+        ptmVenue: ptmModalState.sendSms ? ptmModalState.venue : ''
+      };
+      state.circulars.unshift(circular);
+
+      if (targetRecipients.length > 0) {
+        state.smsLogs.unshift({
+          id: 'SMS-' + Date.now().toString().slice(-6),
+          mode: ptmModalState.mode,
+          message: smsMsg,
+          recipients: targetRecipients,
+          sentAt: new Date().toLocaleString()
+        });
+      }
+
+      saveState();
+      closeModal();
+      if (currentView === 'campus') renderCampus();
+      else if (currentView === 'dashboard') renderDashboard();
+
+      if (targetRecipients.length > 0) {
+        openSMSDeliveryConfirmModal(ptmModalState.mode, targetRecipients, smsMsg);
+      } else {
+        showToast('Circular published successfully', 'success');
+      }
+    }
+
+    function openSMSDeliveryConfirmModal(mode, recipients, message) {
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl"><i class="fa-solid fa-paper-plane"></i></div>
+            <div>
+              <h3 class="font-bold text-slate-900">${mode === 'individual' ? 'Individual PTM SMS Delivered' : 'Bulk PTM SMS Broadcast Delivered'}</h3>
+              <p class="text-xs text-slate-500">Sent to ${recipients.length} registered parent mobile number(s)</p>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border text-xs font-mono text-slate-700">${escapeHTML(message)}</div>
+          <div class="max-h-48 overflow-y-auto divide-y divide-slate-100 border rounded-xl px-3">
+            ${recipients.map(r => `
+              <div class="py-2 flex items-center justify-between text-xs">
+                <span><strong>${escapeHTML(r.parentName)}</strong> <span class="text-slate-400">(${escapeHTML(r.studentName)})</span></span>
+                <span class="font-mono text-emerald-700 font-semibold">+91 ${escapeHTML(r.phone)} • Delivered</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="flex justify-end">
+            <button onclick="closeModal()" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Done</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function renderTransportHTML() {
+      if (state.transport.length === 0) return `<div class="py-10 text-center text-xs text-slate-400">No transport routes configured yet.</div>`;
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          ${state.transport.map(r => `
+            <div class="p-4 rounded-xl bg-slate-50 border flex items-center justify-between text-xs">
+              <div>
+                <p class="font-bold text-slate-900"><i class="fa-solid fa-bus text-indigo-600 mr-1.5"></i>${escapeHTML(r.routeName)} (${escapeHTML(r.busNo)})</p>
+                <p class="text-slate-500 mt-0.5">Driver: ${escapeHTML(r.driver)} • ${escapeHTML(r.phone)}</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Active</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openAddRouteModal() {
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center"><h3 class="font-bold">Add Transport Route</h3><button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+        <form onsubmit="handleAddRoute(event)" class="p-6 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Route Name *</label><input name="routeName" required placeholder="Route 1 - North Zone" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Bus Number *</label><input name="busNo" required placeholder="KA-01-AB-1234" class="w-full px-3 py-2 rounded-xl border text-xs font-mono" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Driver Name *</label><input name="driver" required class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Driver Phone *</label><input name="phone" required class="w-full px-3 py-2 rounded-xl border text-xs font-mono" /></div>
+          </div>
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Save Route</button></div>
+        </form>
+      `);
+    }
+
+    function handleAddRoute(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.transport.push({
+        id: 'RT-' + Date.now().toString().slice(-5),
+        routeName: fd.get('routeName').trim(),
+        busNo: fd.get('busNo').trim(),
+        driver: fd.get('driver').trim(),
+        phone: fd.get('phone').trim()
+      });
+      saveState();
+      closeModal();
+      renderCampus();
+      showToast('Transport route added', 'success');
+    }
+
+    function renderLibraryHTML() {
+      if (state.library.length === 0) return `<div class="py-10 text-center text-xs text-slate-400">No books in library catalog yet.</div>`;
+      return `
+        <div class="divide-y divide-slate-100">
+          ${state.library.map(b => `
+            <div class="py-3 flex items-center justify-between text-xs">
+              <div>
+                <p class="font-bold text-slate-900">${escapeHTML(b.title)}</p>
+                <p class="text-slate-500">${escapeHTML(b.author)} • ISBN: ${escapeHTML(b.isbn)}</p>
+              </div>
+              <button onclick="toggleBookStatus('${b.id}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold ${b.issued ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">
+                ${b.issued ? 'Issued (Mark Returned)' : 'Available (Issue Book)'}
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openAddBookModal() {
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center"><h3 class="font-bold">Add Library Book</h3><button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+        <form onsubmit="handleAddBook(event)" class="p-6 space-y-4">
+          <div><label class="block text-xs font-semibold mb-1">Book Title *</label><input name="title" required class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Author *</label><input name="author" required class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+            <div><label class="block text-xs font-semibold mb-1">ISBN *</label><input name="isbn" required class="w-full px-3 py-2 rounded-xl border text-xs font-mono" /></div>
+          </div>
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Add Book</button></div>
+        </form>
+      `);
+    }
+
+    function handleAddBook(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.library.push({
+        id: 'BK-' + Date.now().toString().slice(-5),
+        title: fd.get('title').trim(),
+        author: fd.get('author').trim(),
+        isbn: fd.get('isbn').trim(),
+        issued: false
+      });
+      saveState();
+      closeModal();
+      renderCampus();
+      showToast('Book added to catalog', 'success');
+    }
+
+    function toggleBookStatus(id) {
+      const b = state.library.find(x => x.id === id);
+      if (b) b.issued = !b.issued;
+      saveState();
+      renderCampus();
+    }
+
+    // =========================================================================
+    // 14. ADMIN USER & ACCESS MANAGEMENT
+    // =========================================================================
+    function renderUsers() {
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Portal Accounts &amp; Role Access (${state.users.length})</h3>
+              <p class="text-xs text-slate-500">Create Admin, HR, Staff (with module permissions), or Parent (Mobile OTP) accounts</p>
+            </div>
+            <button onclick="openUserModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+              <i class="fa-solid fa-user-plus mr-1.5"></i>Create Account
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[780px]">
+                <thead>
+                  <tr class="bg-slate-50 border-b text-[11px] font-semibold uppercase text-slate-500">
+                    <th class="px-4 py-3">User</th>
+                    <th class="px-4 py-3">Role</th>
+                    <th class="px-4 py-3">Login Credential</th>
+                    <th class="px-4 py-3">Access / Linked Student</th>
+                    <th class="px-4 py-3 text-center">Status</th>
+                    <th class="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-xs">
+                  ${state.users.map(u => {
+                    const st = u.studentId ? state.students.find(s => s.id === u.studentId) : null;
+                    const roleBadge = {
+                      admin: 'bg-indigo-100 text-indigo-700',
+                      hr: 'bg-violet-100 text-violet-700',
+                      staff: 'bg-sky-100 text-sky-700',
+                      parent: 'bg-emerald-100 text-emerald-700'
+                    }[u.role] || 'bg-slate-100 text-slate-700';
+                    return `
+                      <tr class="hover:bg-slate-50/50">
+                        <td class="px-4 py-3 font-bold text-slate-900">${escapeHTML(u.name)}</td>
+                        <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${roleBadge}">${escapeHTML(u.role)}</span></td>
+                        <td class="px-4 py-3 font-mono text-[11px]">${u.role === 'parent' ? `+91 ${escapeHTML(u.phone)} (OTP)` : escapeHTML(u.email)}</td>
+                        <td class="px-4 py-3 text-[11px] text-slate-600">
+                          ${u.role === 'admin' ? 'Full Access' : u.role === 'parent' ? (st ? `${escapeHTML(st.name)} (${escapeHTML(st.enrolledId || st.id)})` : 'Not linked') : `${(u.permissions || []).length} modules enabled`}
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${u.active ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${u.active ? 'Active' : 'Inactive'}</span>
+                        </td>
+                        <td class="px-4 py-3 text-right space-x-1">
+                          <button onclick="openUserModal('${u.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 text-[11px] font-semibold">Edit</button>
+                          ${u.id !== 'USR-001' ? `
+                            <button onclick="toggleUserActive('${u.id}')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-[11px] font-semibold">${u.active ? 'Disable' : 'Enable'}</button>
+                            <button onclick="deleteUser('${u.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 text-[11px]"><i class="fa-solid fa-trash-can"></i></button>
+                          ` : ''}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openUserModal(userId = null) {
+      const existing = userId ? state.users.find(u => u.id === userId) : null;
+      const role = existing ? existing.role : 'staff';
+      const perms = existing ? (existing.permissions || []) : ['dashboard', 'reports'];
+
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center">
+          <h3 class="font-bold text-slate-900">${existing ? 'Edit User Account' : 'Create User Account'}</h3>
+          <button onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="handleSaveUser(event, '${userId || ''}')" class="p-6 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Full Name *</label><input name="name" required value="${escapeHTML(existing ? existing.name : '')}" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Role *</label>
+              <select id="usr-role-select" name="role" onchange="toggleUserRoleFields(this.value)" class="w-full px-3 py-2 rounded-xl border text-xs bg-white" ${existing?.id === 'USR-001' ? 'disabled' : ''}>
+                <option value="admin" ${role === 'admin' ? 'selected' : ''}>Admin (Full Access)</option>
+                <option value="hr" ${role === 'hr' ? 'selected' : ''}>HR (Staff &amp; Exam/Report Uploads)</option>
+                <option value="staff" ${role === 'staff' ? 'selected' : ''}>Staff / User (Reports &amp; Assigned Modules)</option>
+                <option value="parent" ${role === 'parent' ? 'selected' : ''}>Parent (Mobile OTP Login)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="usr-email-fields" class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Email *</label><input id="usr-email" name="email" type="email" value="${escapeHTML(existing ? existing.email : '')}" placeholder="user@vidyaerp.edu" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Password *</label><input id="usr-password" name="password" type="text" value="${escapeHTML(existing ? existing.password : '')}" placeholder="Min 4 chars" class="w-full px-3 py-2 rounded-xl border text-xs" /></div>
+          </div>
+
+          <div id="usr-parent-fields" class="hidden grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Registered Mobile (10 digits) *</label><input id="usr-phone" name="phone" maxlength="10" value="${escapeHTML(existing ? existing.phone : '')}" placeholder="9876543210" class="w-full px-3 py-2 rounded-xl border text-xs font-mono" /></div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Linked Student *</label>
+              <select id="usr-student" name="studentId" class="w-full px-3 py-2 rounded-xl border text-xs bg-white">
+                <option value="">-- Select Student --</option>
+                ${state.students.map(s => `<option value="${s.id}" ${existing?.studentId === s.id ? 'selected' : ''}>${escapeHTML(s.name)} — ${escapeHTML(s.grade)} (${escapeHTML(s.enrolledId || s.id)})</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div id="usr-perms-fields" class="space-y-2">
+            <label class="block text-xs font-semibold text-slate-700">Module Access Permissions</label>
+            <div class="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border">
+              ${ALL_MODULES.filter(m => m.id !== 'users').map(m => `
+                <label class="flex items-center gap-2 text-xs cursor-pointer">
+                  <input type="checkbox" name="perms" value="${m.id}" ${perms.includes(m.id) ? 'checked' : ''} class="rounded text-indigo-600" />
+                  <span>${m.label}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">${existing ? 'Update Account' : 'Create Account'}</button>
+          </div>
+        </form>
+      `);
+      toggleUserRoleFields(role);
+    }
+
+    function toggleUserRoleFields(role) {
+      document.getElementById('usr-email-fields').classList.toggle('hidden', role === 'parent');
+      document.getElementById('usr-parent-fields').classList.toggle('hidden', role !== 'parent');
+      document.getElementById('usr-perms-fields').classList.toggle('hidden', role === 'admin' || role === 'parent');
+    }
+
+    function handleSaveUser(e, userId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const existing = userId ? state.users.find(u => u.id === userId) : null;
+      const role = existing?.id === 'USR-001' ? 'admin' : fd.get('role');
+      const name = fd.get('name').trim();
+      const email = (fd.get('email') || '').trim().toLowerCase();
+      const password = (fd.get('password') || '').trim();
+      const phone = (fd.get('phone') || '').replace(/\D/g, '');
+      const studentId = fd.get('studentId') || '';
+      const perms = role === 'admin' ? ALL_MODULES.map(m => m.id) : role === 'parent' ? [] : fd.getAll('perms');
+
+      if (role === 'parent') {
+        if (phone.length !== 10) return showToast('Enter a valid 10-digit parent mobile number', 'error');
+        if (!studentId) return showToast('Link this parent account to a student', 'error');
+      } else {
+        if (!email || !password) return showToast('Email and password are required', 'error');
+      }
+
+      if (existing) {
+        existing.name = name;
+        existing.role = role;
+        existing.email = role === 'parent' ? '' : email;
+        existing.password = role === 'parent' ? '' : password;
+        existing.phone = role === 'parent' ? phone : '';
+        existing.studentId = role === 'parent' ? studentId : '';
+        existing.permissions = perms;
+      } else {
+        state.users.push({
+          id: 'USR-' + Date.now().toString().slice(-5),
+          name,
+          role,
+          email: role === 'parent' ? '' : email,
+          password: role === 'parent' ? '' : password,
+          phone: role === 'parent' ? phone : '',
+          studentId: role === 'parent' ? studentId : '',
+          permissions: perms,
+          active: true,
+          createdAt: todayISO()
+        });
+      }
+
+      saveState();
+      closeModal();
+      renderUsers();
+      showToast(existing ? 'Account updated' : 'Account created successfully', 'success');
+    }
+
+    function toggleUserActive(id) {
+      const u = state.users.find(x => x.id === id);
+      if (u && u.id !== 'USR-001') u.active = !u.active;
+      saveState();
+      renderUsers();
+    }
+
+    function deleteUser(id) {
+      if (id === 'USR-001') return;
+      state.users = state.users.filter(u => u.id !== id);
+      saveState();
+      renderUsers();
+      showToast('Account deleted', 'info');
+    }
+
+    // =========================================================================
+    // 15. PARENT PORTAL (FEE STATEMENT PDF, ATTENDANCE, REPORT CARDS, CIRCULARS)
+    // =========================================================================
+    function getParentStudent() {
+      if (!currentUser || currentUser.role !== 'parent') return null;
+      return state.students.find(s => s.id === currentUser.studentId) || null;
+    }
+
+    function renderParentStudentBanner(st) {
+      if (!st) {
+        return `<div class="p-6 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-semibold">No student record is currently linked to this parent account. Contact School Admin.</div>`;
+      }
+      return `
+        <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-2xl p-5 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center text-lg font-extrabold border border-white/20">${getInitials(st.name)}</div>
+            <div>
+              <h3 class="text-lg font-extrabold">${escapeHTML(st.name)}</h3>
+              <p class="text-xs text-indigo-100">${escapeHTML(st.grade)} • Guardian: ${escapeHTML(st.parentName)}</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 text-[11px] font-mono">
+            <span class="px-3 py-1 rounded-xl bg-white/15 border border-white/20">ID: ${escapeHTML(st.id)}</span>
+            <span class="px-3 py-1 rounded-xl bg-white/15 border border-white/20">Enrolled ID: ${escapeHTML(st.enrolledId || '—')}</span>
+            <span class="px-3 py-1 rounded-xl bg-white/15 border border-white/20">Code: ${escapeHTML(st.enrolledCode || '—')}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderParentFees() {
+      const st = getParentStudent();
+      const fees = st ? state.fees.filter(f => f.studentId === st.id) : [];
+      const totalBilled = fees.reduce((s, f) => s + Number(f.amount || 0), 0);
+      const totalPaid = fees.reduce((s, f) => s + Number(f.paid || 0), 0);
+      const pending = Math.max(0, totalBilled - totalPaid);
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          ${renderParentStudentBanner(st)}
+          ${st ? `
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="bg-white rounded-2xl p-4 border shadow-xs"><p class="text-xs text-slate-500 font-semibold">Total Billed</p><p class="text-2xl font-extrabold text-slate-900 mt-1">${formatINR(totalBilled)}</p></div>
+              <div class="bg-white rounded-2xl p-4 border shadow-xs"><p class="text-xs text-slate-500 font-semibold">Total Paid</p><p class="text-2xl font-extrabold text-emerald-600 mt-1">${formatINR(totalPaid)}</p></div>
+              <div class="bg-white rounded-2xl p-4 border shadow-xs"><p class="text-xs text-slate-500 font-semibold">Pending Balance</p><p class="text-2xl font-extrabold text-rose-600 mt-1">${formatINR(pending)}</p></div>
+            </div>
+
+            <div class="bg-white rounded-2xl border shadow-xs overflow-hidden">
+              <div class="px-5 py-3.5 border-b bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                <h4 class="font-bold text-sm text-slate-900">Itemized Fee Statement</h4>
+                <button onclick="exportParentFeeStatementPDF()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+                  <i class="fa-solid fa-file-pdf mr-1.5"></i>Export Full Fee Statement (PDF)
+                </button>
+              </div>
+              ${fees.length === 0 ? `<div class="p-10 text-center text-xs text-slate-400">No fee invoices generated yet.</div>` : `
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="bg-slate-50 border-b text-[11px] uppercase text-slate-500">
+                        <th class="px-4 py-3">Invoice</th>
+                        <th class="px-4 py-3 text-right">Amount</th>
+                        <th class="px-4 py-3 text-right">Paid</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-right">Receipt PDF</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y text-xs">
+                      ${fees.map(f => `
+                        <tr>
+                          <td class="px-4 py-3"><p class="font-bold">${escapeHTML(f.title)}</p><p class="text-[11px] font-mono text-slate-400">${escapeHTML(f.id)} • Due ${escapeHTML(f.dueDate)}</p></td>
+                          <td class="px-4 py-3 text-right font-bold">${formatINR(f.amount)}</td>
+                          <td class="px-4 py-3 text-right font-bold text-emerald-700">${formatINR(f.paid)}</td>
+                          <td class="px-4 py-3 text-center"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${f.status === 'Paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${f.status}</span></td>
+                          <td class="px-4 py-3 text-right">
+                            ${Number(f.paid) > 0 ? `<button onclick="exportSingleReceiptPDF('${f.id}')" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-semibold"><i class="fa-solid fa-file-pdf mr-1"></i>Receipt</button>` : '<span class="text-slate-400">—</span>'}
+                          </td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function exportParentFeeStatementPDF() {
+      const st = getParentStudent();
+      if (!st) return;
+      const fees = state.fees.filter(f => f.studentId === st.id);
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFontSize(16);
+      doc.text('VidyaERP — Student Fee Statement', 14, 18);
+      doc.setFontSize(10);
+      doc.text(`Student: ${st.name} | Class: ${st.grade}`, 14, 26);
+      doc.text(`Student ID: ${st.id} | Enrolled ID: ${st.enrolledId || '-'} | Enrolled Code: ${st.enrolledCode || '-'}`, 14, 32);
+      doc.text(`Generated: ${todayISO()}`, 14, 38);
+
+      doc.autoTable({
+        startY: 44,
+        head: [['Invoice ID', 'Description', 'Due Date', 'Amount (INR)', 'Paid (INR)', 'Status']],
+        body: fees.map(f => [f.id, f.title, f.dueDate, f.amount, f.paid, f.status])
+      });
+      doc.save(`Fee_Statement_${st.enrolledId || st.id}.pdf`);
+      showToast('Fee Statement PDF downloaded', 'success');
+    }
+
+    function exportSingleReceiptPDF(feeId) {
+      const st = getParentStudent();
+      const f = state.fees.find(x => x.id === feeId);
+      if (!st || !f) return;
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFontSize(16);
+      doc.text('VidyaERP — Official Fee Receipt', 14, 18);
+      doc.setFontSize(10);
+      doc.text(`Receipt / Invoice: ${f.id}`, 14, 28);
+      doc.text(`Student: ${st.name} (${st.grade})`, 14, 34);
+      doc.text(`Enrolled ID: ${st.enrolledId || '-'} | Enrolled Code: ${st.enrolledCode || '-'}`, 14, 40);
+      doc.autoTable({
+        startY: 48,
+        head: [['Description', 'Total Billed', 'Amount Paid', 'Balance', 'Status']],
+        body: [[f.title, `INR ${f.amount}`, `INR ${f.paid}`, `INR ${Math.max(0, f.amount - f.paid)}`, f.status]]
+      });
+      doc.save(`Receipt_${f.id}.pdf`);
+      showToast('Receipt PDF downloaded', 'success');
+    }
+
+    function renderParentAttendance() {
+      const st = getParentStudent();
+      const records = [];
+      if (st) {
+        Object.keys(state.attendance).sort().reverse().forEach(date => {
+          const status = state.attendance[date]?.[st.id];
+          if (status && (parentAttFilter === 'ALL' || status === parentAttFilter)) {
+            records.push({ date, status });
+          }
+        });
+      }
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          ${renderParentStudentBanner(st)}
+          <div class="bg-white rounded-2xl border shadow-xs overflow-hidden">
+            <div class="px-5 py-3.5 border-b bg-slate-50 flex items-center justify-between">
+              <h4 class="font-bold text-sm text-slate-900">Attendance History</h4>
+              <div class="flex gap-1">
+                ${['ALL', 'Present', 'Absent', 'Late'].map(f => `
+                  <button onclick="parentAttFilter='${f}'; renderParentAttendance()" class="px-2.5 py-1 rounded-lg text-xs font-bold ${parentAttFilter === f ? 'bg-indigo-600 text-white' : 'bg-white border text-slate-600'}">${f}</button>
+                `).join('')}
+              </div>
+            </div>
+            ${records.length === 0 ? `<div class="p-10 text-center text-xs text-slate-400">No attendance records available.</div>` : `
+              <div class="divide-y">
+                ${records.map(r => `
+                  <div class="px-5 py-3 flex items-center justify-between text-xs">
+                    <span class="font-mono font-bold text-slate-700">${escapeHTML(r.date)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'Present' ? 'bg-emerald-100 text-emerald-700' : r.status === 'Late' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'}">${r.status}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderParentReports() {
+      const st = getParentStudent();
+      const cards = st ? state.uploadedReportCards.filter(rc => rc.studentId === st.id) : [];
+      const classExams = st ? state.uploadedExams.filter(ex => ex.grade === 'ALL' || ex.grade === st.grade) : [];
+      const marks = st ? (state.exams[st.id] || {}) : {};
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          ${renderParentStudentBanner(st)}
+          ${st ? `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div class="bg-white rounded-2xl border shadow-xs p-5 space-y-3">
+                <h4 class="font-bold text-sm text-slate-900">Uploaded Report Cards (${cards.length})</h4>
+                ${cards.length === 0 ? `<p class="text-xs text-slate-400 py-4">No report cards uploaded yet.</p>` : cards.map(rc => `
+                  <div class="p-3.5 rounded-xl bg-slate-50 border flex items-center justify-between gap-3 text-xs">
+                    <div>
+                      <p class="font-bold text-slate-900">${escapeHTML(rc.term)}</p>
+                      <p class="text-[11px] text-slate-500">${escapeHTML(rc.fileName)} • ${escapeHTML(rc.uploadedAt)}</p>
+                      ${rc.remarks ? `<p class="text-[11px] text-indigo-700 mt-0.5">${escapeHTML(rc.remarks)}</p>` : ''}
+                    </div>
+                    <a href="${rc.fileData}" download="${escapeHTML(rc.fileName)}" class="px-3 py-1.5 rounded-lg bg-violet-600 text-white text-[11px] font-semibold shrink-0"><i class="fa-solid fa-download mr-1"></i>Download</a>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="bg-white rounded-2xl border shadow-xs p-5 space-y-3">
+                <h4 class="font-bold text-sm text-slate-900">Exam Schedules &amp; Subject Marks</h4>
+                <div class="grid grid-cols-5 gap-2 text-center">
+                  ${SUBJECTS.map(sub => `
+                    <div class="p-2 rounded-xl bg-indigo-50 border border-indigo-100">
+                      <p class="text-[10px] font-semibold text-indigo-600">${sub}</p>
+                      <p class="text-sm font-extrabold text-indigo-950 font-mono">${marks[sub] ?? '—'}</p>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="pt-2 space-y-2">
+                  ${classExams.length === 0 ? `<p class="text-xs text-slate-400">No exam schedules uploaded for ${escapeHTML(st.grade)}.</p>` : classExams.map(ex => `
+                    <div class="p-3 rounded-xl bg-slate-50 border flex items-center justify-between text-xs">
+                      <div><p class="font-bold">${escapeHTML(ex.title)}</p><p class="text-[11px] text-slate-500">${escapeHTML(ex.subject)} • ${escapeHTML(ex.examDate)}</p></div>
+                      <a href="${ex.fileData}" download="${escapeHTML(ex.fileName)}" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold text-[11px]"><i class="fa-solid fa-download"></i></a>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderParentCirculars() {
+      const st = getParentStudent();
+      const visible = state.circulars.filter(c => !c.targetStudentId || (st && c.targetStudentId === st.id));
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-5">
+          ${renderParentStudentBanner(st)}
+          <div class="bg-white rounded-2xl border shadow-xs p-5 space-y-3">
+            <h4 class="font-bold text-sm text-slate-900">School Circulars &amp; PTM Notices</h4>
+            ${visible.length === 0 ? `<p class="text-xs text-slate-400 py-8 text-center">No circulars available.</p>` : visible.map(c => `
+              <div class="p-4 rounded-xl bg-slate-50 border">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${c.targetStudentId ? 'bg-violet-100 text-violet-700' : 'bg-indigo-100 text-indigo-700'}">${c.targetStudentId ? 'Personal PTM Notice' : escapeHTML(c.category)}</span>
+                  <span class="text-[11px] font-mono text-slate-400">${escapeHTML(c.date)}</span>
+                </div>
+                <h5 class="font-bold text-xs text-slate-900">${escapeHTML(c.title)}</h5>
+                <p class="text-xs text-slate-600 mt-1">${escapeHTML(c.body)}</p>
+                ${c.ptmDate ? `<p class="text-[11px] font-semibold text-violet-700 mt-1.5">PTM: ${escapeHTML(c.ptmDate)} • ${escapeHTML(c.ptmTime)} • ${escapeHTML(c.ptmVenue)}</p>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 16. CLEAR ALL DATA (ADMIN) & BOOTSTRAP
+    // =========================================================================
+    function openClearDataConfirmModal() {
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div>
+              <h3 class="font-bold text-slate-900">Clear All School Data?</h3>
+              <p class="text-xs text-slate-500">This wipes all students, fees, timetables, uploads, circulars, and non-admin accounts.</p>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600">Cancel</button>
+            <button onclick="confirmClearAllData()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Yes, Clear All Data</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmClearAllData() {
+      state = getCleanBlankState();
+      saveState();
+      closeModal();
+      navigate('dashboard');
+      showToast('All data cleared to a fresh blank state', 'info');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setupOTPInputs();
+    });
+  </script>
+</body>
+</html>
